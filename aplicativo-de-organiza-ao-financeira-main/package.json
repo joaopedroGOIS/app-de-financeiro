@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "tsx --test src/*.test.tsx",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -23,6 +23,6 @@
     "@vitejs/plugin-react": "^4.3.4",
     "tsx": "^4.23.15",
     "typescript": "^5.7.2",
-    "vite": "^6.0.5"
+    "vite": "^6.4.6"
   }
 }

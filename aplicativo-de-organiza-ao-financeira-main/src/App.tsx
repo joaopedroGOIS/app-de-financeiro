@@ -1,51 +1,69 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import { ArrowDownLeft, ArrowLeft, ArrowRight, Award, BarChart3, Check, ChevronRight, CreditCard, Download, Gem, LogOut, LockKeyhole, Plus, Search, ShieldCheck, Sparkles, Target, Wallet } from 'lucide-react'
+import type { CSSProperties, FormEvent } from 'react'
+import { ArrowLeftRight, CalendarCheck, CreditCard, Ellipsis, Gem, House, Landmark, Map as MapIcon, Plus, Search, Settings, Target, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { api, ApiError, currency, dateToday, json, monthName, monthShift, setSessionToken, signed } from './data'
+import { api, ApiError, currency, dateToday, hasSession, json, monthName, monthShift, setSessionToken, signed } from './data'
+import { initializeRecovery, leaveRecovery } from './data'
 import type { Account, Analysis, Asset, Entry, Goal, State } from './data'
-import { useTheme } from './theme'
-import type { ThemeMode } from './theme'
+import { confirmedRewardEffect, enqueueRewardEffect, RewardCelebration } from './ActionEffects'
+import type { RewardEffect } from './ActionEffects'
+import { AvatarFigure } from './avatar/Avatar'
+import { equippedOf } from './avatar/look'
+import { PlayerChip } from './components/RpgHud'
+import { cosmetic } from './cosmetics'
 import { AccountForm, AssetForm, ContributionForm, EntryForm, GoalForm } from './forms'
-import { CategoryManager } from './CategoryManager'
-import { PlayerSummary, RewardHistory, rewardFeedback } from './gamification'
+import { rewardFeedback } from './gamification'
 import { AccountsPage } from './pages/Accounts'
 import { CreditCardsPage } from './pages/CreditCards'
 import { DashboardPage } from './pages/Dashboard'
 import { EntriesPage } from './pages/Entries'
-import { CsvImport } from './CsvImportDialog'
-import { RecurringExpenses } from './RecurringExpenses'
-import { confirmedRewardEffect, enqueueRewardEffect, RewardCelebration } from './ActionEffects'
-import type { RewardEffect } from './ActionEffects'
-import { EffectsPreview } from './EffectsPreview'
-import { HeroHud } from './components/RpgHud'
-import { AvatarFigure } from './avatar/Avatar'
-import { equippedOf, lookFor } from './avatar/look'
-import { cosmetic } from './cosmetics'
-import type { CSSProperties } from 'react'
-import { ProfilePage } from './pages/Profile'
-import { PixelIcon } from './components/PixelIcon'
-import type { PixelSprite } from './components/PixelIcon'
-import {PasswordAccess} from './PasswordAccess'
-import {initializeRecovery,leaveRecovery} from './data'
 import type { EntryFilter } from './pages/Entries'
 import { GoalsPage } from './pages/Goals'
 import { JourneyPage } from './pages/Journey'
+import { PlanningPage } from './pages/Planning'
+import { ProfilePage } from './pages/Profile'
+import { SettingsPage } from './pages/Settings'
 import { WealthPage } from './pages/Wealth'
-import type { ModalKind, PageId } from './pages/shared'
-import { Brand, Button, ConfirmDialog, InlineError, LoadingScreen, Modal, MonthPicker, PageHeading, ThemeMenu, ThemeSelector, Toast } from './ui'
+import type { EntriesView, ModalKind, PageId } from './pages/shared'
+import { PasswordAccess } from './PasswordAccess'
+import { RegisterDialog } from './RegisterDialog'
+import { THEME_STORAGE_KEY, useTheme } from './theme'
+import type { ThemeMode } from './theme'
+import { Brand, Button, ConfirmDialog, InlineError, LoadingScreen, Modal, MonthPicker, PageHeading, Toast } from './ui'
 
-const pagePaths: Record<PageId, string> = { dashboard: 'visao-geral', entries: 'movimentacoes', accounts: 'contas', cards: 'cartoes', wealth: 'patrimonio', goals: 'objetivos', journey: 'jornada', perfil: 'perfil' }
-const nav: { id: PageId; label: string; short: string; icon: LucideIcon; sprite?: PixelSprite; avatar?: boolean; mobile?: boolean }[] = [
-  { id: 'dashboard', label: 'Visão geral', short: 'Início', icon: BarChart3, sprite: 'heart' },
-  { id: 'accounts', label: 'Minhas contas', short: 'Contas', icon: Wallet, sprite: 'chest' },
-  { id: 'cards', label: 'Cartões de crédito', short: 'Cartões', icon: CreditCard, sprite: 'card' },
-  { id: 'entries', label: 'Movimentações', short: 'Movimentos', icon: ArrowDownLeft, sprite: 'scroll' },
-  { id: 'goals', label: 'Metas & Sonhos', short: 'Metas', icon: Target, sprite: 'star' },
-  { id: 'wealth', label: 'Reserva & patrimônio', short: 'Patrim.', icon: Gem, sprite: 'shield' },
-  { id: 'journey', label: 'Evolução', short: 'Jornada', icon: Award, sprite: 'crown' },
-  // No celular, o Perfil abre pelo HUD do herói (a barra inferior já tem 7 itens).
-  { id: 'perfil', label: 'Perfil e Lojinha', short: 'Perfil', icon: Award, avatar: true, mobile: false },
+const pagePaths: Record<PageId, string> = { dashboard: 'visao-geral', entries: 'movimentacoes', accounts: 'contas', cards: 'cartoes', planning: 'planejamento', wealth: 'patrimonio', goals: 'objetivos', journey: 'jornada', perfil: 'perfil', settings: 'ajustes' }
+type NavItem = { id: PageId; label: string; icon: LucideIcon }
+const navGroups: { label: string; items: NavItem[] }[] = [
+  { label: 'Dia a dia', items: [
+    { id: 'dashboard', label: 'Início', icon: House },
+    { id: 'entries', label: 'Extrato', icon: ArrowLeftRight },
+    { id: 'accounts', label: 'Contas', icon: Landmark },
+    { id: 'cards', label: 'Cartões', icon: CreditCard },
+  ] },
+  { label: 'Planos', items: [
+    { id: 'planning', label: 'Planejamento', icon: CalendarCheck },
+    { id: 'goals', label: 'Metas', icon: Target },
+    { id: 'wealth', label: 'Patrimônio', icon: Gem },
+  ] },
+  { label: 'Seu jogo', items: [
+    { id: 'journey', label: 'Jornada', icon: MapIcon },
+    { id: 'perfil', label: 'Personagem', icon: UserRound },
+  ] },
+]
+const settingsItem: NavItem = { id: 'settings', label: 'Ajustes', icon: Settings }
+/** No celular: três destinos diretos, registrar no centro e o resto em "Mais". */
+const mobileNav: NavItem[] = [
+  { id: 'dashboard', label: 'Início', icon: House },
+  { id: 'entries', label: 'Extrato', icon: ArrowLeftRight },
+  { id: 'cards', label: 'Cartões', icon: CreditCard },
+]
+const RETURNING_KEY = 'granae:returning'
+
+/** Tela de entrada: o mesmo personagem em três momentos da evolução. */
+const authParty = [
+  { skin: 1, hairColor: 0, hair: 'hair-short', outfit: 'outfit-tunic', hat: 'hat-none', accessory: 'acc-none' },
+  { skin: 1, hairColor: 0, hair: 'hair-short', outfit: 'outfit-ranger', hat: 'hat-none', accessory: 'acc-scarf' },
+  { skin: 1, hairColor: 0, hair: 'hair-short', outfit: 'outfit-knight', hat: 'hat-none', accessory: 'acc-cape' },
 ]
 
 function pageFromHash(): PageId {
@@ -53,7 +71,10 @@ function pageFromHash(): PageId {
 }
 
 function Authentication({ onReady, sessionError = '',notice='',preferLogin=false }: { onReady: () => void; sessionError?: string;notice?:string;preferLogin?:boolean }) {
-  const [mode, setMode] = useState<'register' | 'login'>(sessionError||preferLogin ? 'login' : 'register')
+  const [mode, setMode] = useState<'register' | 'login'>(() => {
+    if (sessionError || preferLogin) return 'login'
+    try { return localStorage.getItem(RETURNING_KEY) || localStorage.getItem(THEME_STORAGE_KEY) ? 'login' : 'register' } catch { return 'register' }
+  })
   const [forgot,setForgot]=useState(false)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -79,68 +100,39 @@ function Authentication({ onReady, sessionError = '',notice='',preferLogin=false
     }
   }
   if(forgot)return <PasswordAccess onClose={()=>{setForgot(false);setMode('login')}} onComplete={()=>{setForgot(false);setMode('login')}}/>
+  const register = mode === 'register'
   return (
-    <div className="auth-layout">
-      <div className="auth-story">
-        <Brand light />
-        <div className="auth-orbit">
-          <div className="auth-orbit-ring"><Sparkles size={54} /></div>
-          <span className="orbit-bubble bubble-one"><ArrowRight size={17} /></span>
-          <span className="orbit-bubble bubble-two"><Award size={17} /></span>
-          <span className="orbit-bubble bubble-three"><Gem size={17} /></span>
+    <main className="auth-layout">
+      <section className="auth-story">
+        <Brand />
+        <div className="auth-party" aria-hidden="true">
+          {authParty.map(look => <AvatarFigure key={look.outfit} look={look} scale={5} />)}
         </div>
-        <div className="auth-story-copy">
-          <span className="auth-eyebrow">BEM-VINDO À SUA EVOLUÇÃO</span>
-          <h1>Sua grana.<br />Seu jogo.<br /><em>Sua evolução.</em></h1>
-          <p>Organize sua vida financeira de um jeito mais leve. Aqui, quem joga é você. Quem ganha é o seu futuro.</p>
-        </div>
-        <div className="auth-story-foot"><Sparkles size={14} />Pequenos passos. Grandes conquistas.</div>
-      </div>
-      <div className="auth-form-side">
+        <h1><span>Sua grana. </span><span>Seu jogo. </span><span>Sua evolução.</span></h1>
+        <p>Registre o que entra e o que sai, veja o que falta pagar e evolua seu personagem com bons hábitos.</p>
+      </section>
+      <section className="auth-form-side">
         <div className="auth-box">
-          <div className="auth-mobile-brand">
-            <div className="auth-mobile-brand-head">
-              <Brand />
-              <span className="auth-mobile-secure"><ShieldCheck size={14} />Seu espaço seguro</span>
-            </div>
-            <div className="auth-mobile-intro">
-              <span className="auth-mobile-mark"><Sparkles size={24} /></span>
-              <div>
-                <span className="auth-eyebrow">BEM-VINDO À SUA EVOLUÇÃO</span>
-                <h1>Sua grana.<br /><em>Sua evolução.</em></h1>
-                <p>Organize sua vida financeira com clareza, no seu ritmo.</p>
-              </div>
-            </div>
-          </div>
-          <span className="auth-top-icon"><Sparkles size={23} /></span>
-          <h2>{mode === 'register' ? 'Comece sua jornada' : 'Que bom ter você de volta!'}</h2>
-          {notice&&<p role="status">{notice}</p>}
-          <p>{mode === 'register' ? 'Um espaço só seu para cuidar do dinheiro sem planilhas e sem complicação.' : 'Entre para continuar de onde você parou.'}</p>
-          <div className="auth-tabs">
-            <button type="button" className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setError('') }}>Criar conta</button>
-            <button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setError('') }}>Entrar</button>
-          </div>
+          <div className="auth-mobile-brand"><Brand /></div>
+          <h2>{register ? 'Crie sua conta' : 'Entre na sua conta'}</h2>
+          {notice && <p role="status">{notice}</p>}
           <form className="form" onSubmit={submit}>
-            {mode === 'register' && (
-              <label>Seu nome
-                <input required maxLength={50} autoComplete="name" placeholder="Como podemos chamar você?" value={name} onChange={event => setName(event.target.value)} />
-              </label>
-            )}
-            <label>E-mail
-              <input required type="email" autoComplete="email" placeholder="voce@exemplo.com" value={email} onChange={event => setEmail(event.target.value)} />
-            </label>
-            <label>Senha
-              <input required type="password" minLength={mode === 'register' ? 8 : undefined} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} placeholder={mode === 'register' ? 'Pelo menos 8 caracteres' : 'Sua senha'} value={password} onChange={event => setPassword(event.target.value)} />
-            </label>
+            {register && <label>Seu nome<input required maxLength={50} autoComplete="name" value={name} onChange={event => setName(event.target.value)} /></label>}
+            <label>E-mail<input required type="email" autoComplete="email" placeholder="voce@exemplo.com" value={email} onChange={event => setEmail(event.target.value)} /></label>
+            <label>Senha{register && <span className="optional"> (8 caracteres ou mais)</span>}<input required type="password" minLength={register ? 8 : undefined} autoComplete={register ? 'new-password' : 'current-password'} value={password} onChange={event => setPassword(event.target.value)} /></label>
             {error && <InlineError>{error}</InlineError>}
-            <Button type="submit" wide disabled={pending}>{pending ? 'Só um instante...' : mode === 'register' ? 'Criar meu espaço' : 'Entrar no Granaê'} <ArrowRight size={18} /></Button>
+            <Button type="submit" size="lg" wide disabled={pending}>{pending ? 'Só um instante...' : register ? 'Criar conta' : 'Entrar'}</Button>
           </form>
-          {mode==='login'&&<button type="button" className="text-action auth-forgot" onClick={()=>setForgot(true)}>Esqueci minha senha</button>}
-          <div className="auth-privacy"><LockKeyhole size={16} />Seus dados são privados. Nada de cassino, apostas ou recompensas por gastar.</div>
+          {!register && <button type="button" className="text-action" onClick={() => setForgot(true)}>Esqueci minha senha</button>}
+          <p className="auth-switch">{register ? 'Já tem conta?' : 'Primeira vez aqui?'} <button type="button" className="text-action" onClick={() => { setMode(register ? 'login' : 'register'); setError('') }}>{register ? 'Entrar' : 'Criar conta'}</button></p>
         </div>
-      </div>
-    </div>
+      </section>
+    </main>
   )
+}
+
+function ConnectionProblem({ message, onRetry, onLeave }: { message: string; onRetry: () => void; onLeave: () => void }) {
+  return <main className="access-layout"><section className="card access-card"><Brand /><h1>Sem conexão com o Granaê</h1><p>{message}</p><p>Você continua conectado e seus dados estão guardados.</p><div className="button-row"><Button onClick={onRetry}>Tentar de novo</Button><Button variant="ghost" onClick={onLeave}>Sair da conta</Button></div></section></main>
 }
 
 export default function App() {
@@ -151,7 +143,9 @@ export default function App() {
   const [checking, setChecking] = useState(true)
   const [sessionError, setSessionError] = useState('')
   const [page, setPage] = useState<PageId>(pageFromHash)
-  const [returnTo, setReturnTo] = useState<PageId | null>(null)
+  const [entriesView, setEntriesView] = useState<EntriesView>('list')
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [offline, setOffline] = useState('')
   const [month, setMonth] = useState(dateToday().slice(0, 7))
   const [modal, setModal] = useState<ModalKind | null>(null)
   const [editEntry, setEditEntry] = useState<Entry | null>(null)
@@ -169,10 +163,9 @@ export default function App() {
   const acceptedRefresh = useRef(0)
   const [formError, setFormError] = useState('')
   const [query, setQuery] = useState('')
-    const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
-  const globalSearchRef = useRef<HTMLInputElement | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchText, setSearchText] = useState('')
   const [entryFilter, setEntryFilter] = useState<EntryFilter>('all')
-  const [profileName, setProfileName] = useState('')
   const [pendingRemove, setPendingRemove] = useState<{ path: string; title: string; description: string } | null>(null)
   const { mode, resolved, setMode } = useTheme()
   const modeRef = useRef(mode)
@@ -204,9 +197,12 @@ export default function App() {
     setRewardEffects([])
     setChecking(true)
     refresh()
-      .then(() => setSessionError(''))
+      .then(() => { setSessionError(''); setOffline('') })
       .catch(err => {
         setState(null)
+        // Sem resposta do servidor: mantém a sessão e oferece nova tentativa em vez de pedir a senha.
+        if (hasSession() && !(err instanceof ApiError && err.status >= 400 && err.status < 500)) { setOffline((err as Error).message); return }
+        setOffline('')
         if (err instanceof ApiError && err.status === 401 && !afterAuth) { setSessionToken(null); setSessionError('') }
         else if (err instanceof ApiError && err.status === 401) {
           setSessionToken(null)
@@ -222,14 +218,14 @@ export default function App() {
 
   useEffect(() => { if(!recovery)boot();else setChecking(false) }, [])
 
+  const acceptsShortcut = useRef(false)
+  acceptsShortcut.current = !!state && !modal && !pendingRemove && !moreOpen
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        setGlobalSearchOpen(true)
-        requestAnimationFrame(() => globalSearchRef.current?.focus())
+        if (acceptsShortcut.current) { setSearchText(''); setSearchOpen(true) }
       }
-      if (event.key === 'Escape') setGlobalSearchOpen(false)
     }
     window.addEventListener('keydown', onShortcut)
     return () => window.removeEventListener('keydown', onShortcut)
@@ -240,8 +236,8 @@ export default function App() {
     const syncPage = () => {
       const incoming=initializeRecovery(true)
       setRecovery(incoming)
-      if(incoming){setRecoveryEpoch(n=>n+1);setChecking(false);setState(null);setModal(null);setGlobalSearchOpen(false)}
-      setPage(pageFromHash());setReturnTo(null)
+      if(incoming){setRecoveryEpoch(n=>n+1);setChecking(false);setState(null);setModal(null)}
+      setPage(pageFromHash());setMoreOpen(false);setSearchOpen(false);setModal(null)
     }
     window.addEventListener('popstate', syncPage)
     window.addEventListener('hashchange', syncPage)
@@ -255,6 +251,8 @@ export default function App() {
   }, [toast])
 
   // A preferência salva na conta vence a preferência local (vale entre dispositivos).
+  useEffect(() => { if (state) try { localStorage.setItem(RETURNING_KEY, '1') } catch { /* só uma conveniência */ } }, [!state])
+
   const remoteTheme = state?.preferences?.theme ?? null
   useEffect(() => {
     if (remoteTheme && remoteTheme !== modeRef.current) setMode(remoteTheme)
@@ -297,19 +295,19 @@ export default function App() {
     return true
   }
 
-  const go = (to: PageId) => {
+  const go = (to: PageId, view: EntriesView = 'list') => {
+    setMoreOpen(false)
+    setSearchOpen(false)
+    setFormError('')
+    if (to === 'entries') setEntriesView(view)
     if (to !== page) {
       window.history.pushState(null, '', `#/${pagePaths[to]}`)
       setPage(to)
     }
-    setReturnTo(null)
-    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-    window.scrollTo({ top: 0, behavior })
+    window.scrollTo({ top: 0 })
   }
 
-  const goHome = () => { const from = page; go('dashboard'); if (from !== 'dashboard') setReturnTo(from) }
-  const goBack = () => { if (returnTo) window.history.back() }
-  const open = (kind: ModalKind) => { operationKey.current=null; setFormError(''); setModal(kind) }
+  const open = (kind: ModalKind) => { operationKey.current=null; setFormError(''); setToast(null); setModal(kind) }
   const chooseMonth = (offset: number) => setMonth(previous => monthShift(previous, offset))
 
   const downloadCSV = () => {
@@ -335,7 +333,7 @@ export default function App() {
     anchor.download = `granae-movimentacoes-${dateToday()}.csv`
     anchor.click()
     URL.revokeObjectURL(url)
-    showToast('Seu histórico foi exportado!')
+    showToast('Histórico exportado.')
   }
 
   const analyze = async (goal: Goal) => {
@@ -352,189 +350,104 @@ export default function App() {
 
   if(recovery)return <PasswordAccess key={recoveryEpoch} initial={recovery} onClose={()=>{leaveRecovery();setRecovery(null);setState(null);setChecking(false);setAccessNotice('Entre com seu e-mail e senha para continuar.')}} onComplete={()=>{leaveRecovery();setRecovery(null);setState(null);setChecking(false);setAccessNotice('Senha atualizada. Entre com sua nova senha.')}}/>
   if (checking) return <LoadingScreen />
+  if (!state && offline) return <ConnectionProblem message={offline} onRetry={() => boot()} onLeave={() => { setSessionToken(null); setOffline('') }} />
 
   if (!state) return <Authentication onReady={() => boot(true)} sessionError={sessionError} notice={accessNotice} preferLogin={!!accessNotice}/>
 
-  const firstName = state.user.name.split(' ')[0]
-  const selected = nav.find(item => item.id === page)
-    const searchTerm = query.trim().toLocaleLowerCase('pt-BR')
-  const globalSearchResults = searchTerm ? [
-    ...state.entries.filter(item => `${item.title} ${item.category} ${item.subcategory ?? ''} ${item.note}`.toLocaleLowerCase('pt-BR').includes(searchTerm)).slice(0, 4).map(item => ({ id: `entry-${item.id}`, title: item.title, detail: `${item.category} · ${currency(Math.abs(signed(item)))}`, destination: 'entries' as PageId, query: item.title })),
-    ...(state.creditCards?.cards ?? []).filter(item => !item.archivedAt && item.name.toLocaleLowerCase('pt-BR').includes(searchTerm)).slice(0, 3).map(item => ({ id:`card-${item.id}`,title:item.name,detail:'Cartão de crédito',destination:'cards' as PageId,query:'' })),
-    ...state.accounts.filter(item => `${item.name} ${item.type} ${item.description}`.toLocaleLowerCase('pt-BR').includes(searchTerm)).slice(0, 3).map(item => ({ id: `account-${item.id}`, title: item.name, detail: `Conta · ${currency(item.balanceCents)}`, destination: 'accounts' as PageId, query: '' })),
-    ...state.goals.filter(item => item.title.toLocaleLowerCase('pt-BR').includes(searchTerm)).slice(0, 3).map(item => ({ id: `goal-${item.id}`, title: item.title, detail: item.kind === 'sonho' ? 'Sonho' : 'Meta', destination: 'goals' as PageId, query: '' })),
-  ].slice(0, 7) : []
-  const openSearchResult = (result: (typeof globalSearchResults)[number]) => {
-    const entry = state.entries.find(item => `entry-${item.id}` === result.id)
-    if (entry) setMonth(entry.date.slice(0, 7))
-    setQuery(result.query)
-    setEntryFilter('all')
-    setGlobalSearchOpen(false)
-    go(result.destination)
-  }
+  const searchTerm = searchText.trim().toLocaleLowerCase('pt-BR')
+  const has = (text: string) => text.toLocaleLowerCase('pt-BR').includes(searchTerm)
+  const searchResults: { id: string; title: string; detail: string; run: () => void }[] = searchTerm ? [
+    ...[...navGroups.flatMap(group => group.items), settingsItem].filter(item => has(item.label)).map(item => ({ id: item.id, title: item.label, detail: 'Página', run: () => go(item.id) })),
+    ...state.accounts.filter(item => has(`${item.name} ${item.description}`)).slice(0, 3).map(item => ({ id: item.id, title: item.name, detail: `Conta, ${currency(item.balanceCents)}`, run: () => go('accounts') })),
+    ...(state.creditCards?.cards ?? []).filter(item => !item.archivedAt && has(item.name)).slice(0, 3).map(item => ({ id: item.id, title: item.name, detail: 'Cartão', run: () => go('cards') })),
+    ...state.goals.filter(item => has(item.title)).slice(0, 3).map(item => ({ id: item.id, title: item.title, detail: item.kind === 'sonho' ? 'Sonho' : 'Meta', run: () => go('goals') })),
+    ...state.entries.filter(item => has(`${item.title} ${item.category} ${item.subcategory ?? ''} ${item.note}`)).slice(0, 6).map(item => ({ id: item.id, title: item.title, detail: `${monthName(item.date.slice(0, 7))}, ${currency(Math.abs(signed(item)))}`, run: () => { setMonth(item.date.slice(0, 7)); setQuery(item.title); setEntryFilter('all'); go('entries') } })),
+  ] : []
+  const openSearch = () => { setSearchText(''); setSearchOpen(true) }
   const monthPicker = <MonthPicker label={monthName(month)} onPrevious={() => chooseMonth(-1)} onNext={() => chooseMonth(1)} />
-  const createDashboardEntry = () => {
-    if (!state.accounts.length) {
-      showToast('Crie uma conta antes de registrar movimentações.')
-      go('accounts')
-      return
-    }
+  const canUseCard = state.creditCardsEnabled !== false && !!state.creditCards?.cards.some(card => !card.archivedAt)
+  const newEntry = () => {
+    if (!state.accounts.length && !canUseCard) { setEditAccount(null); open('account'); return showToast('Crie uma conta antes de registrar.') }
     setEditEntry(null)
     open('entry')
   }
+  /** Dentro da edição: fecha o formulário e pede confirmação antes de remover. */
+  const removeAction = (label: string, request: { path: string; title: string; description: string }) => (
+    <div className="modal-danger"><button type="button" className="text-action danger" onClick={() => { setModal(null); setPendingRemove(request) }}>{label}</button></div>
+  )
+  const logout = async () => { try { await api('/auth/logout', { method: 'POST' }) } catch { /* sai deste aparelho mesmo sem resposta */ } finally { setSessionToken(null); setModal(null); setState(null) } }
   const pageProps = {
-    state, go, open,
-    editEntry: (entry: Entry | null) => setEditEntry(entry),
-    editAccount: (account: Account | null) => setEditAccount(account),
-    editAsset: (asset: Asset | null) => setEditAsset(asset),
-    editGoal: (goal: Goal | null) => setEditGoal(goal),
-    contributeTo: (goal: Goal | null) => setContributeGoal(goal),
-    requestRemove: setPendingRemove,
+    state, go, open, newEntry,
+    editEntry: setEditEntry, editAccount: setEditAccount, editAsset: setEditAsset, editGoal: setEditGoal, contributeTo: setContributeGoal,
     toast: showToast,
   }
+  const addButton = (label: string, onClick: () => void) => <Button variant="secondary" onClick={onClick}><Plus size={17} />{label}</Button>
   // Tema e moldura equipados mudam as janelas (só no tema escuro, onde as molduras são claras).
   const equippedTheme = cosmetic(equippedOf(state, 'theme')).theme, equippedFrame = cosmetic(equippedOf(state, 'frame')).frame
   const lookStyle = (resolved === 'dark' ? {
     ...(equippedOf(state, 'theme') !== 'theme-night' && equippedTheme ? { '--rpg-win-top': equippedTheme.top, '--rpg-win-bottom': equippedTheme.bottom, '--rpg-frame-inner': equippedTheme.inner } : {}),
     ...(equippedOf(state, 'frame') !== 'frame-classic' && equippedFrame ? { '--rpg-frame': equippedFrame } : {}),
   } : {}) as CSSProperties
+  const navButton = (item: NavItem) => (
+    <button key={item.id} type="button" className="nav-link" aria-current={page === item.id ? 'page' : undefined} onClick={() => go(item.id)}><item.icon size={20} aria-hidden="true" />{item.label}</button>
+  )
+
   return (
-    <div className="app-shell identity-app rpg-app" style={lookStyle}>
+    <div className="app-shell" style={lookStyle}>
       <aside className="sidebar">
-        <button type="button" className="sidebar-brand-button" onClick={() => go('dashboard')}><Brand /></button>
-        <p className="sidebar-tagline">Sua grana. Seu jogo.<br />Sua evolução.</p>
-        <div className="sidebar-label">SEU ESPAÇO</div>
-        <nav className="sidebar-nav" aria-label="Navegação principal">
-          {nav.map(item => (
-            <button key={item.id} type="button" className={`nav-link ${page === item.id ? 'selected' : ''}`} aria-label={item.label} title={item.label} aria-current={page === item.id ? 'page' : undefined} onClick={() => go(item.id)}>
-              {item.avatar ? <AvatarFigure look={lookFor(state)} portrait scale={1.35} /> : <PixelIcon name={item.sprite ?? 'star'} size={24} />}
-              <span className="nav-link-label">{item.short}</span>
-              {item.id === 'goals' && state.goals.length > 0 && <span className="nav-badge">{state.goals.length}</span>}
-            </button>
-          ))}
+        <button type="button" className="brand-button" onClick={() => go('dashboard')} aria-label="Ir para o início"><Brand /></button>
+        <Button wide onClick={newEntry}><Plus size={18} />Registrar</Button>
+        <nav aria-label="Navegação principal">
+          {navGroups.map(group => <div className="nav-group" key={group.label}><span>{group.label}</span>{group.items.map(navButton)}</div>)}
         </nav>
-        <div className="sidebar-spacer" />
-        <div className="sidebar-card">
-          <span className="sidebar-card-icon"><Award size={18} /></span>
-          <strong>Sua evolução começa aqui.</strong>
-          <p>Sem pressa. Sem atalhos. Um passo de cada vez.</p>
-          <button type="button" onClick={() => go('journey')}>Ver evolução <ArrowRight size={14} /></button>
-        </div>
-        <button type="button" className="sidebar-profile" onClick={() => { setProfileName(state.user.name); open('profile') }}>
-          <span className="avatar"><AvatarFigure look={lookFor(state)} portrait scale={1.6} /></span>
-          <span className="sidebar-profile-text"><strong>{state.user.name}</strong><small>Meu perfil</small></span>
-        </button>
+        {navButton(settingsItem)}
       </aside>
 
       <main className="main">
         <header className="topbar">
-          <button type="button" className="mobile-brand-button" onClick={() => go('dashboard')} aria-label="Ir para o início"><Brand /></button>
-          {page === 'dashboard' ? (
-            <div className="desktop-dashboard-greeting">
-              {/* A saudação fica só no topo do Início (identity-welcome), sem repetir aqui. */}
-              <strong className="breadcrumb-current" aria-current="page">Meu espaço</strong>
-              {returnTo && (
-                <button type="button" className="breadcrumb-return" onClick={goBack}>
-                  <ArrowLeft size={15} />Voltar para {nav.find(item => item.id === returnTo)?.label}
-                </button>
-              )}
-            </div>
-          ) : (
-            <nav className="topbar-location" aria-label="Caminho de navegação">
-              <button type="button" className="breadcrumb-home" onClick={goHome}>Meu espaço</button>
-              <ChevronRight className="breadcrumb-sep" size={15} />
-              <strong className="breadcrumb-current" aria-current="page">{selected?.label}</strong>
-            </nav>
-          )}
-          <div className="topbar-tools">
-                        <div className={`global-search ${globalSearchOpen ? 'is-open' : ''}`}>
-              <Search size={17} aria-hidden="true" />
-              <input
-                ref={globalSearchRef}
-                type="search"
-                placeholder="Buscar movimentações, contas, metas..."
-                value={query}
-                aria-label="Buscar movimentações, contas, cartões e metas"
-                aria-expanded={globalSearchOpen && !!searchTerm}
-                aria-controls="global-search-results"
-                onFocus={() => setGlobalSearchOpen(true)}
-                onBlur={() => setGlobalSearchOpen(false)}
-                onChange={event => { setQuery(event.target.value); setGlobalSearchOpen(true) }}
-                onKeyDown={event => {
-                  if (event.key === 'Enter' && globalSearchResults[0]) openSearchResult(globalSearchResults[0])
-                  if (event.key === 'Escape') { setGlobalSearchOpen(false); globalSearchRef.current?.blur() }
-                }}
-              />
-              <kbd>Ctrl K</kbd>
-              {globalSearchOpen && searchTerm && (
-                <div className="global-search-results" id="global-search-results" role="listbox" aria-label="Resultados da busca">
-                  {globalSearchResults.length ? globalSearchResults.map(result => (
-                    <button key={result.id} type="button" role="option" aria-selected="false" onMouseDown={event => event.preventDefault()} onClick={() => openSearchResult(result)}>
-                      <span className="global-search-result-icon"><Search size={14} /></span>
-                      <span><strong>{result.title}</strong><small>{result.detail}</small></span>
-                      <ArrowRight size={14} />
-                    </button>
-                  )) : <p className="global-search-empty">Nenhum resultado encontrado.</p>}
-                </div>
-              )}
-            </div>
-<span className="topbar-date">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-            <ThemeMenu mode={mode} onChange={changeTheme} />
-            <button type="button" className="btn btn-outline btn-sm" onClick={downloadCSV} title="Exportar histórico em CSV">
-              <Download size={15} /><span>Exportar</span>
-            </button>
-            <button type="button" className="avatar avatar-button" onClick={() => { setProfileName(state.user.name); open('profile') }} aria-label="Abrir conta e preferências">
-              <AvatarFigure look={lookFor(state)} portrait scale={1.6} />
-            </button>
-          </div>
+          <button type="button" className="brand-button mobile-only" onClick={() => go('dashboard')} aria-label="Ir para o início"><Brand /></button>
+          <button type="button" className="search-button" onClick={openSearch} aria-label="Buscar"><Search size={18} aria-hidden="true" /><span>Buscar</span><kbd>Ctrl K</kbd></button>
+          <PlayerChip state={state} onClick={() => go('journey')} />
         </header>
 
         <div className="page-content" key={page}>
-          {page !== 'dashboard' && <HeroHud state={state} onProfile={() => go('perfil')} />}
           {page === 'dashboard' && <>
-            <PageHeading
-              className="dashboard-page-heading"
-              eyebrow="VISÃO FINANCEIRA"
-              title="Seu espaço"
-              description=""
-              action={<div className="dashboard-page-actions">{monthPicker}<Button onClick={createDashboardEntry}><Plus size={17} />Nova movimentação</Button></div>}
-            />
-            <DashboardPage {...pageProps} month={month} onUpdated={refresh} onMonth={setMonth} onProfile={() => go('perfil')}/>
+            <PageHeading title={`Olá, ${state.user.name.split(' ')[0]}`} action={monthPicker} />
+            <DashboardPage {...pageProps} month={month} />
           </>}
-
           {page === 'entries' && <>
-            <PageHeading
-              eyebrow="SEU HISTÓRICO"
-              title="Movimentações"
-              description="Receitas, despesas e ajustes organizados com clareza."
-              action={<div className="entry-page-actions">{monthPicker}<CsvImport state={state} onUpdated={refresh}/><Button onClick={() => { if (!state.accounts.length) { showToast('Crie uma conta antes de registrar movimentações.'); return go('accounts') } setEditEntry(null); open('entry') }}><Plus size={18} />Nova movimentação</Button></div>}
-            />
-            <details className="identity-planning"><summary><CreditCard size={19}/>Compromissos recorrentes</summary><RecurringExpenses key={`recurring:${month}`} state={state} month={month} onUpdated={refresh}/></details>
-            <EntriesPage {...pageProps} month={month} query={query} entryFilter={entryFilter} setQuery={setQuery} setEntryFilter={setEntryFilter} monthPicker={null} />
+            <PageHeading title="Extrato" action={monthPicker} />
+            <EntriesPage {...pageProps} month={month} query={query} entryFilter={entryFilter} setQuery={setQuery} setEntryFilter={setEntryFilter} view={entriesView} setView={setEntriesView} onUpdated={refresh} onExport={downloadCSV} />
           </>}
-
           {page === 'accounts' && <>
-            <PageHeading eyebrow="CONTAS FINANCEIRAS" title="Minhas contas" description="Cada conta no seu lugar. Seu saldo sempre claro." action={<Button onClick={() => { setEditAccount(null); open('account') }}><Plus size={18} />Adicionar conta</Button>} />
+            <PageHeading title="Contas" action={addButton('Adicionar conta', () => { setEditAccount(null); open('account') })} />
             <AccountsPage {...pageProps} />
           </>}
-
-          {page === 'cards' && <>
-            <PageHeading eyebrow="CRÉDITO ORGANIZADO" title="Cartões de crédito" description="Acompanhe compras, parcelas e pagamentos sem perder de vista suas contas." />
-            <CreditCardsPage state={state} month={month} toast={showToast} onUpdated={async () => { await refresh(); setAnalysis({}) }} />
+          {page === 'cards' && <CreditCardsPage state={state} month={month} toast={showToast} onUpdated={async () => { await refresh(); setAnalysis({}) }} />}
+          {page === 'planning' && <>
+            <PageHeading title="Planejamento" action={monthPicker} />
+            <PlanningPage state={state} month={month} onUpdated={refresh} />
           </>}
-
           {page === 'wealth' && <>
-            <PageHeading eyebrow="VISÃO PATRIMONIAL" title="Reserva & patrimônio" description="Dois indicadores diferentes para decisões mais conscientes." />
+            <PageHeading title="Patrimônio" />
             <WealthPage {...pageProps} />
           </>}
-
           {page === 'goals' && <>
-            <PageHeading eyebrow="PLANOS EM ANDAMENTO" title="Metas & Sonhos" description="Seu ritmo, seus objetivos. Sem mexer na reserva para realizá-los." action={<Button onClick={() => { setEditGoal(null); open('goal') }}><Plus size={18} />Novo objetivo</Button>} />
+            <PageHeading title="Metas e sonhos" action={addButton('Novo objetivo', () => { setEditGoal(null); open('goal') })} />
             <GoalsPage {...pageProps} analysis={analysis} analysisLoading={analysisLoading} analyze={analyze} />
           </>}
-
+          {page === 'journey' && <>
+            <PageHeading title="Jornada" description="Seus hábitos com o dinheiro viram experiência. Gastar nunca dá pontos." />
+            <JourneyPage {...pageProps} onUpdated={async () => { await refresh(); showToast(['Revisão registrada.', rewardNotice.current].filter(Boolean).join(' ')) }} />
+          </>}
+          {page === 'settings' && <>
+            <PageHeading title="Ajustes" />
+            <SettingsPage state={state} mode={mode} onTheme={changeTheme} error={formError} onExport={downloadCSV} onLogout={logout}
+              onRename={name => execute('/profile', json('PATCH', { name }), 'Nome atualizado.')}
+              onCategories={async () => { await refresh(); showToast('Categorias atualizadas.') }} />
+          </>}
           {page === 'perfil' && <>
-            <PageHeading eyebrow="SEU PERSONAGEM" title="Perfil" description="Seu personagem, seu guarda-roupa e a Lojinha de Graninhas." action={<Button variant="secondary" onClick={() => { setProfileName(state.user.name); open('profile') }}>Conta e preferências</Button>} />
+            <PageHeading title="Personagem" />
             <ProfilePage state={state} onAppearance={async next => {
               try {
                 await api('/preferences/avatar', json('PATCH', next))
@@ -569,104 +482,76 @@ export default function App() {
               }
             }} />
           </>}
-
-          {page === 'journey' && <>
-            <PageHeading eyebrow="PROGRESSO REGISTRADO" title="Evolução" description="O jogo acompanha hábitos reais. Nunca incentiva gastos ou dívidas." />
-            <JourneyPage {...pageProps} onUpdated={async()=>{await refresh();showToast(['Revisão registrada.',rewardNotice.current].filter(Boolean).join(' '))}}/>
-          </>}
         </div>
       </main>
 
       <nav className="bottom-nav" aria-label="Navegação principal">
-        {nav.filter(item => item.mobile !== false).map(item => (
-          <button key={item.id} type="button" className={`bottom-nav-item ${page === item.id ? 'selected' : ''}`} aria-current={page === item.id ? 'page' : undefined} onClick={() => go(item.id)}>
-            <PixelIcon name={item.sprite ?? 'star'} size={24} />
-            <span>{item.short}</span>
-          </button>
-        ))}
+        {mobileNav.slice(0, 2).map(item => <button key={item.id} type="button" aria-current={page === item.id ? 'page' : undefined} onClick={() => go(item.id)}><item.icon size={22} aria-hidden="true" />{item.label}</button>)}
+        <button type="button" className="bottom-add" onClick={newEntry}><span><Plus size={24} aria-hidden="true" /></span>Registrar</button>
+        {mobileNav.slice(2).map(item => <button key={item.id} type="button" aria-current={page === item.id ? 'page' : undefined} onClick={() => go(item.id)}><item.icon size={22} aria-hidden="true" />{item.label}</button>)}
+        <button type="button" aria-current={mobileNav.some(item => item.id === page) ? undefined : 'page'} aria-haspopup="dialog" onClick={() => setMoreOpen(true)}><Ellipsis size={22} aria-hidden="true" />Mais</button>
       </nav>
 
-      {modal === 'entry' && (
-        <Modal title={editEntry ? 'Editar movimentação' : 'Nova movimentação'} subtitle="Registre uma ação real. Seu saldo será atualizado automaticamente." onClose={() => setModal(null)}>
-          <EntryForm
-            initial={editEntry}
-            accounts={state.accounts}
-            categories={state.categories ?? []}
-            subcategories={state.subcategories ?? []}
-            error={formError}
-            onSubmit={async body => execute(editEntry ? `/entries/${editEntry.id}` : '/entries', json(editEntry ? 'PATCH' : 'POST', body, !editEntry), editEntry ? 'Movimentação atualizada.' : 'Movimentação registrada.')}
-          />
+      {moreOpen && (
+        <Modal title="Mais" onClose={() => setMoreOpen(false)}>
+          {navGroups.map(group => ({ ...group, items: group.items.filter(item => !mobileNav.some(main => main.id === item.id)) })).map(group => <div className="nav-group" key={group.label}><span>{group.label}</span>{group.items.map(navButton)}</div>)}
+          <div className="nav-group">{navButton(settingsItem)}</div>
+        </Modal>
+      )}
+
+      {searchOpen && (
+        <Modal title="Buscar" onClose={() => setSearchOpen(false)}>
+          <form onSubmit={event => { event.preventDefault(); searchResults[0]?.run() }}>
+            <div className="search-field"><Search size={18} aria-hidden="true" /><input autoFocus type="search" aria-label="Buscar em todo o app" placeholder="Mercado, conta, meta..." value={searchText} onChange={event => setSearchText(event.target.value)} /></div>
+          </form>
+          <div className="rows search-results" aria-live="polite">
+            {searchResults.map(result => <button type="button" className="row" key={result.id} onClick={result.run}><span className="row-main"><strong>{result.title}</strong><small>{result.detail}</small></span></button>)}
+            {!searchResults.length && <p className="muted">{searchTerm ? 'Nada encontrado. Tente outra palavra.' : 'Busque por movimentações, contas, cartões, metas ou páginas.'}</p>}
+          </div>
+        </Modal>
+      )}
+
+      {modal === 'entry' && !editEntry && (
+        <RegisterDialog state={state} error={formError} onClose={() => setModal(null)}
+          onEntry={body => execute('/entries', json('POST', body, true), 'Movimentação registrada.')}
+          onPurchased={async () => { setModal(null); try { await refresh(); showToast('Compra registrada no cartão.') } catch { showToast('Compra registrada. Recarregue para atualizar o painel.', 'error') } }} />
+      )}
+      {modal === 'entry' && editEntry && (
+        <Modal title="Editar movimentação" onClose={() => setModal(null)}>
+          <EntryForm initial={editEntry} accounts={state.accounts} categories={state.categories ?? []} subcategories={state.subcategories ?? []} error={formError}
+            onSubmit={async body => execute(`/entries/${editEntry.id}`, json('PATCH', body), 'Movimentação atualizada.')} />
+          {removeAction('Arquivar movimentação', { path: `/entries/${editEntry.id}`, title: 'Arquivar movimentação', description: `“${editEntry.title}” sai dos seus saldos e listas. O registro continua guardado no histórico.` })}
         </Modal>
       )}
       {modal === 'account' && (
-        <Modal title={editAccount ? 'Editar conta' : 'Adicionar conta'} subtitle="Seus saldos organizados do seu jeito." onClose={() => setModal(null)}>
+        <Modal title={editAccount ? 'Editar conta' : 'Adicionar conta'} onClose={() => setModal(null)}>
           <AccountForm initial={editAccount} error={formError} onSubmit={async body => execute(editAccount ? `/accounts/${editAccount.id}` : '/accounts', json(editAccount ? 'PATCH' : 'POST', body), editAccount ? 'Conta atualizada.' : 'Conta criada.')} />
+          {editAccount && removeAction('Excluir conta', { path: `/accounts/${editAccount.id}`, title: 'Excluir conta', description: `Excluir “${editAccount.name}”? Contas com movimentações não podem ser excluídas, para preservar seu histórico.` })}
         </Modal>
       )}
       {modal === 'asset' && (
-        <Modal title={editAsset ? 'Editar item' : 'Adicionar bem ou dívida'} subtitle="Para um retrato mais completo do seu patrimônio." onClose={() => setModal(null)}>
+        <Modal title={editAsset ? 'Editar item' : 'Adicionar bem ou dívida'} onClose={() => setModal(null)}>
           <AssetForm initial={editAsset} error={formError} onSubmit={async body => execute(editAsset ? `/assets/${editAsset.id}` : '/assets', json(editAsset ? 'PATCH' : 'POST', body), editAsset ? 'Item atualizado.' : 'Item adicionado.')} />
+          {editAsset && removeAction('Excluir item', { path: `/assets/${editAsset.id}`, title: 'Excluir item', description: `Excluir “${editAsset.name}” do seu patrimônio?` })}
         </Modal>
       )}
       {modal === 'goal' && (
-        <Modal title={editGoal ? 'Editar objetivo' : 'Novo objetivo'} subtitle="Escolha um sonho ou uma meta para acompanhar." onClose={() => setModal(null)}>
-          <GoalForm initial={editGoal} error={formError} onSubmit={async body => execute(editGoal ? `/goals/${editGoal.id}` : '/goals', json(editGoal ? 'PATCH' : 'POST', body), editGoal ? 'Objetivo atualizado.' : 'Objetivo criado. Criar não gera recompensas.')} />
+        <Modal title={editGoal ? 'Editar objetivo' : 'Novo objetivo'} onClose={() => setModal(null)}>
+          <GoalForm initial={editGoal} error={formError} onSubmit={async body => execute(editGoal ? `/goals/${editGoal.id}` : '/goals', json(editGoal ? 'PATCH' : 'POST', body), editGoal ? 'Objetivo atualizado.' : 'Objetivo criado.')} />
+          {editGoal && removeAction('Arquivar objetivo', { path: `/goals/${editGoal.id}`, title: 'Arquivar objetivo', description: `Arquivar “${editGoal.title}”? O progresso e os marcos continuam guardados.` })}
         </Modal>
       )}
       {modal === 'contribution' && contributeGoal && (
-        <Modal title="Mais perto do seu objetivo" subtitle={`Registre quanto progrediu em “${contributeGoal.title}”.`} onClose={() => setModal(null)}>
+        <Modal title="Registrar progresso" subtitle={contributeGoal.title} onClose={() => setModal(null)}>
           <ContributionForm
             goal={contributeGoal}
             error={formError}
             onSubmit={async body => {
-              const done = await execute(`/goals/${contributeGoal.id}/contributions`, json('POST', body, true), 'Progresso registrado! Seus marcos foram atualizados.')
+              const done = await execute(`/goals/${contributeGoal.id}/contributions`, json('POST', body, true), 'Progresso registrado.')
               if (done) setAnalysis(previous => { const next = { ...previous }; delete next[contributeGoal.id]; return next })
               return done
             }}
           />
-        </Modal>
-      )}
-      {modal === 'profile' && (
-        <Modal title="Meu perfil" subtitle="Cuide do seu espaço, da aparência e dos seus dados." onClose={() => setModal(null)} wide immersiveOnMobile>
-          <PlayerSummary progress={state.progress} streak={state.stats.streak}/>
-          <p>Classe financeira: <strong>{state.stats.financialClass ?? 'Aguardando sincronização'}</strong></p>
-          <RewardHistory game={state.gamification}/>
-          <form className="form" onSubmit={async event => { event.preventDefault(); await execute('/profile', json('PATCH', { name: profileName }), 'Nome atualizado.') }}>
-            <label>Como podemos chamar você?
-              <input required maxLength={50} value={profileName} onChange={event => setProfileName(event.target.value)} />
-            </label>
-            {formError && <InlineError>{formError}</InlineError>}
-            <Button type="submit" wide><Check size={17} />Salvar nome</Button>
-          </form>
-
-          <div className="divider" />
-
-          <CategoryManager
-            categories={state.categories ?? []}
-            subcategories={state.subcategories ?? []}
-            onUpdated={async () => { await refresh(); showToast('Categorias atualizadas.') }}
-          />
-
-          <div className="divider" />
-
-          <div className="field">
-            <span className="field-label">Aparência do aplicativo</span>
-            <span className="field-hint">A troca é imediata e a preferência fica salva na sua conta.</span>
-            <ThemeSelector mode={mode} onChange={changeTheme} />
-            <details className="identity-help"><summary>Ver prévia das animações</summary><EffectsPreview/></details>
-          </div>
-
-          <div className="profile-links">
-            <button type="button" onClick={downloadCSV}><Download size={17} />Exportar movimentações em CSV <ArrowRight size={16} /></button>
-            <button
-              type="button"
-              className="danger"
-              onClick={async () => { try { await api('/auth/logout', { method: 'POST' }) } finally { setSessionToken(null); setModal(null); setState(null) } }}
-            >
-              <LogOut size={17} />Sair da conta <ArrowRight size={16} />
-            </button>
-          </div>
-          <p className="profile-privacy"><ShieldCheck size={16} />Seus dados são isolados por conta nesta instalação do Granaê. Não há conexão bancária.</p>
         </Modal>
       )}
 
@@ -674,7 +559,7 @@ export default function App() {
         <ConfirmDialog
           title={pendingRemove.title}
           description={pendingRemove.description}
-          confirmLabel="Confirmar"
+          confirmLabel={pendingRemove.title.split(' ')[0]}
           onCancel={() => setPendingRemove(null)}
           onConfirm={async () => {
             const path = pendingRemove.path
@@ -683,7 +568,7 @@ export default function App() {
               await api(path, { method: 'DELETE' })
               await refresh()
               setAnalysis({})
-              showToast('Removido com segurança.')
+              showToast('Pronto, removido.')
             } catch (err) {
               showToast((err as Error).message, 'error')
             }

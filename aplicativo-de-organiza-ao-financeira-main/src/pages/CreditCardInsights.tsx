@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, Eye, Search, ShoppingBag } from 'lucide-react'
+import { Eye, Search, ShoppingBag } from 'lucide-react'
 import { compact, currency, displayDate, monthName } from '../data'
 import type { CardBill, CardPurchase, CardState } from '../creditCards'
 import { cardCommitmentForecast, filterCardPurchases } from '../creditCards'
@@ -13,7 +13,7 @@ export function CardCommitments({ bills, month, today, selectMonth }: { bills: C
   const overdue = bills.filter(bill => bill.month < today.slice(0, 7)).reduce((sum, bill) => sum + bill.remainingCents, 0)
   const later = bills.filter(bill => bill.month > points[points.length - 1].month).reduce((sum, bill) => sum + bill.remainingCents, 0)
   return <Card className="card-commitments">
-    <CardHeader title="Seus próximos compromissos" description="Valores ainda em aberto por mês de vencimento." icon={BarChart3}
+    <CardHeader title="Próximas faturas"
       action={<label className="credit-forecast-period">Período<select value={count} onChange={event => setCount(Number(event.target.value))}><option value={6}>6 meses</option><option value={12}>12 meses</option></select></label>} />
     <div className="credit-forecast-total"><strong>{currency(remaining)}</strong><span>em aberto nos {count} meses exibidos</span></div>
     <div className="credit-forecast-scroll"><div className="credit-forecast-bars" style={{ minWidth: count === 12 ? 720 : 390 }}>
@@ -23,7 +23,7 @@ export function CardCommitments({ bills, month, today, selectMonth }: { bills: C
         <span>{monthName(point.month).split(' de ')[0]}<small>{point.month.slice(0, 4)}</small></span>
       </button>)}
     </div></div>
-    <p className="card-description">Toque em um mês para abrir a fatura. Inclui apenas compras já registradas e desconta pagamentos; novas compras, juros e encargos futuros não estão previstos.</p>
+    <p className="card-description">Toque em um mês para abrir a fatura. Só entram compras já registradas.</p>
     {(overdue > 0 || later > 0) && <p className="credit-forecast-outside">Fora do gráfico: {overdue > 0 && <span>{currency(overdue)} em meses anteriores. </span>}{later > 0 && <span>{currency(later)} depois do período exibido.</span>}</p>}
   </Card>
 }
@@ -40,18 +40,17 @@ export function CardPurchaseHistory({ data, cardId, archived, onArchive, selectM
     && data.payments.some(payment => payment.cardId === cardId && payment.billMonth === item.billMonth))
   if (!all.length) return null
   return <Card>
-    <CardHeader title="Compras do cartão" description="Pesquise compras e confira todas as suas parcelas." />
+    <CardHeader title="Compras do cartão" />
     <div className="credit-purchase-filters">
       <div className="search-field"><Search size={17} aria-hidden="true" /><input aria-label="Buscar compras do cartão" placeholder="Descrição, categoria ou observação..." value={query} onChange={event => setQuery(event.target.value)} /></div>
       <label>Categoria<select value={category} onChange={event => setCategory(event.target.value)}><option value="">Todas as categorias</option>{categories.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
       <label>Parcelamento<select value={kind} onChange={event => setKind(event.target.value as typeof kind)}><option value="all">Todas as compras</option><option value="single">À vista no crédito</option><option value="installments">Parceladas</option></select></label>
     </div>
-    <p className="credit-purchase-count" role="status">{filtered.length} de {all.length} compras · {currency(filtered.reduce((sum, purchase) => sum + purchase.amountCents, 0))} em valores totais de compra</p>
+    <p className="credit-purchase-count" role="status">{filtered.length} de {all.length} compras, somando {currency(filtered.reduce((sum, purchase) => sum + purchase.amountCents, 0))}</p>
     {filtered.length ? <div className="entry-list">{filtered.map(purchase => <div className="entry-row credit-purchase-row" key={purchase.id}>
       <span className="entry-glyph"><ShoppingBag size={18} /></span><div className="entry-main"><strong>{purchase.title}</strong><span className="entry-meta">{displayDate(purchase.date)} · {purchase.category}{purchase.subcategory ? ` / ${purchase.subcategory}` : ''} · {purchase.installments === 1 ? 'À vista no crédito' : `${purchase.installments} parcelas`}</span></div>
       <strong>{currency(purchase.amountCents)}</strong><Button size="sm" variant="ghost" aria-label={`Ver compra ${purchase.title}`} onClick={() => setDetailId(purchase.id)}><Eye size={16} /><span>Detalhes</span></Button>
     </div>)}</div> : <EmptyState icon={<Search size={25} />} title="Nenhuma compra com esses filtros" text="Tente outra descrição, categoria ou tipo de parcelamento." action={<Button variant="secondary" onClick={() => { setQuery(''); setCategory(''); setKind('all') }}>Limpar filtros</Button>} />}
-    <p className="card-description">Este total representa as compras encontradas, incluindo valores já pagos; não é o saldo devedor do cartão.</p>
     {detail && <Modal title="Detalhes da compra" onClose={() => setDetailId(null)}>
       <h3>{detail.title}</h3><p className="card-description">{displayDate(detail.date)} · {detail.category}{detail.subcategory ? ` / ${detail.subcategory}` : ''}</p>
       <dl className="credit-purchase-summary"><div><dt>Valor original</dt><dd>{currency(detail.amountCents - (detail.interestCents ?? 0))}</dd></div><div><dt>Juros registrados</dt><dd>{currency(detail.interestCents ?? 0)}</dd></div><div><dt>Total da compra</dt><dd>{currency(detail.amountCents)}</dd></div></dl>

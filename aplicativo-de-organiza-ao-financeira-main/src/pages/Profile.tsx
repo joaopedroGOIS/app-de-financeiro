@@ -7,7 +7,7 @@ import { equippedOf, lookFor, ownsItem } from '../avatar/look'
 import { COSMETICS, RARITY_LABELS, RARITY_ORDER, SLOT_LABELS, SLOT_ORDER, cosmetic, isPlaceholder } from '../cosmetics'
 import type { CosmeticItem, CosmeticSlot } from '../cosmetics'
 import { PixelIcon } from '../components/PixelIcon'
-import { Button, Modal } from '../ui'
+import { Button, Modal, Segmented } from '../ui'
 
 /* ==========================================================================
    Perfil — personagem, guarda-roupa e Lojinha. Toda compra e todo item
@@ -44,6 +44,7 @@ export function ProfilePage({ state, onAppearance, onPurchase, onEquip }: Props)
   const [filter, setFilter] = useState<CosmeticSlot | 'all'>('all')
   const [wardrobeSlot, setWardrobeSlot] = useState<CosmeticSlot>('hair')
   const [busy, setBusy] = useState(false)
+  const [view, setView] = useState<'character' | 'shop'>('character')
   const [confirming, setConfirming] = useState<{ item: CosmeticItem; key: string } | null>(null)
   const appearance = state.avatar ?? { skin: 1, hairColor: 0, available: false }
   const shop = state.cosmetics
@@ -74,9 +75,9 @@ export function ProfilePage({ state, onAppearance, onPurchase, onEquip }: Props)
 
   return (
     <>
-      <div className="rpg-profile-grid">
-        <section className="card rpg-profile-hero" aria-label="Seu personagem">
-          <h2 className="rpg-window-title"><PixelIcon name="star" size={36} />Seu personagem</h2>
+      <Segmented value={view} onChange={setView} options={[{ value: 'character', label: 'Personagem' }, { value: 'shop', label: 'Lojinha' }]} />
+      <div className="rpg-profile-grid" hidden={view !== 'character'}>
+        <section className="window rpg-profile-hero" aria-label="Seu personagem">
           <div className="rpg-stage">
             <div className="rpg-stage-avatar"><AvatarFigure look={look} scale={6} label={`Personagem de ${state.user.name}`} /></div>
             {pet.sprite && <div className="rpg-stage-pet"><PetFigure sprite={pet.sprite} scale={5} label={pet.name} /></div>}
@@ -85,7 +86,7 @@ export function ProfilePage({ state, onAppearance, onPurchase, onEquip }: Props)
             <span className="rpg-hex" aria-hidden="true">{state.progress.level}</span>
             <div>
               <strong>{state.user.name}</strong>
-              <small><b>{title.name}</b> · Nível {state.progress.level} · classe {state.stats.financialClass ?? 'aguardando sincronização'}</small>
+              <small><b>{title.name}</b>, classe {state.stats.financialClass ?? 'aguardando sincronização'}</small>
             </div>
           </div>
           <fieldset className="rpg-swatches" disabled={!appearance.available || busy}>
@@ -96,11 +97,11 @@ export function ProfilePage({ state, onAppearance, onPurchase, onEquip }: Props)
             <legend>Cor do cabelo</legend>
             {HAIR_COLORS.map((color, index) => <button key={color} type="button" className={`rpg-dot ${appearance.hairColor === index ? 'on' : ''}`} style={{ background: color }} aria-label={`Cor de cabelo ${index + 1}`} aria-pressed={appearance.hairColor === index} onClick={() => saveAppearance({ skin: appearance.skin, hairColor: index })} />)}
           </fieldset>
-          <small className="rpg-note">{appearance.available ? 'Cor de pele e de cabelo são sempre gratuitas e ficam salvas na sua conta.' : 'A escolha de cores fica disponível assim que a atualização do banco terminar. Tente de novo em alguns minutos.'}</small>
+          <small className="rpg-note">{appearance.available ? '' : 'A escolha de cores fica disponível assim que a atualização do banco terminar. Tente de novo em alguns minutos.'}</small>
         </section>
 
         <section className="card rpg-wardrobe-window" aria-label="Guarda-roupa">
-          <h2 className="rpg-window-title"><PixelIcon name="chest" size={36} />Guarda-roupa</h2>
+          <h2 className="card-title">Guarda-roupa</h2>
           <div className="rpg-shop-tabs" role="group" aria-label="Escolher espaço do guarda-roupa">
             {SLOT_ORDER.map(slot => <button key={slot} type="button" aria-pressed={wardrobeSlot === slot} onClick={() => setWardrobeSlot(slot)}>{SLOT_LABELS[slot]}</button>)}
           </div>
@@ -121,12 +122,12 @@ export function ProfilePage({ state, onAppearance, onPurchase, onEquip }: Props)
         </section>
       </div>
 
-      <section className="card rpg-shop" aria-label="Lojinha">
-        <h2 className="rpg-window-title"><PixelIcon name="coin" size={36} />Lojinha
-          <span className="rpg-aside">{shopOpen ? <span className="rpg-chip gold"><Coins size={18} aria-hidden="true" />{balance} Graninhas</span> : <span className="rpg-tag gold">Em breve</span>}</span>
+      <section className="card rpg-shop" aria-label="Lojinha" hidden={view !== 'shop'}>
+        <h2 className="card-title rpg-shop-title">Lojinha
+          <span className="rpg-aside">{shopOpen ? <span className="rpg-chip gold"><PixelIcon name="coin" size={20} />{balance} Graninhas</span> : <span className="rpg-tag gold">Em breve</span>}</span>
         </h2>
-        <p className="info-note">{shopOpen
-          ? 'Troque Graninhas por itens visuais. Nada aqui dá XP, desconto ou vantagem, e não existe compra com dinheiro real. Toda compra é confirmada antes e não pode ser desfeita.'
+        <p className="card-description">{shopOpen
+          ? 'Troque Graninhas por itens visuais. Não existe compra com dinheiro real, e as trocas não podem ser desfeitas.'
           : 'A Lojinha abre em breve. Os preços já estão definidos, e nada aqui gasta Graninhas ainda. Os itens são só visuais: não dão XP, desconto nem vantagem.'}</p>
         <div className="rpg-shop-tabs" role="group" aria-label="Filtrar por tipo de item">
           <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Tudo</button>

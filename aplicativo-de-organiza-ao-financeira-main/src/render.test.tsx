@@ -11,8 +11,14 @@ import { AccountsPage } from './pages/Accounts'
 import { WealthPage } from './pages/Wealth'
 import { GoalsPage } from './pages/Goals'
 import { JourneyPage } from './pages/Journey'
-import { ThemeSelector, ThemeMenu, Brand, MissionCard, ProgressRing } from './ui'
+import { ThemeSelector, Brand, ProgressRing } from './ui'
 import { EntryForm } from './forms'
+import { CategoryReport } from './pages/CategoryReport'
+import { PlanningPage } from './pages/Planning'
+import { SettingsPage } from './pages/Settings'
+import { payItems } from './UpcomingBills'
+import { displayDate, isRejectedSession } from './data'
+import { HeroHud, PlayerChip } from './components/RpgHud'
 
 /* --------------------------------------------------------------------------
    Ambiente mínimo de navegador: storage, matchMedia e DOM suficientes para
@@ -48,7 +54,7 @@ g.localStorage = {
 g.matchMedia = matchMedia
 g.window = { matchMedia }
 const dataset: Record<string, string> = {}
-const metaAttributes: Record<string, string> = { content: '#0e0a22' }
+const metaAttributes: Record<string, string> = { content: '#120e24' }
 g.document = {
   documentElement: { dataset, style: {} as Record<string, string> },
   querySelector: () => ({ setAttribute: (name: string, value: string) => { metaAttributes[name] = value } }),
@@ -83,7 +89,7 @@ const state: State = {
 const noop = () => {}
 const pageProps = {
   state, go: noop, open: noop, editEntry: noop, editAccount: noop, editAsset: noop, editGoal: noop, contributeTo: noop,
-  requestRemove: noop, toast: noop,
+  newEntry: noop, toast: noop,
 }
 
 test('sem preferência salva o tema padrão é o escuro', () => {
@@ -111,24 +117,25 @@ test('preferência é gravada e o tema resolvido é aplicado no documento', () =
   assert.equal(readStoredMode(), 'light')
   applyResolvedTheme('light')
   assert.equal(dataset.theme, 'light')
-  assert.equal(metaAttributes.content, '#dbe4ff')
+  assert.equal(metaAttributes.content, '#f2f2fb')
   applyResolvedTheme('dark')
   assert.equal(dataset.theme, 'dark')
-  assert.equal(metaAttributes.content, '#0e0a22')
+  assert.equal(metaAttributes.content, '#120e24')
 })
 
-test('dashboard renderiza saldo, nível, Graninha, sequência e os totais do mês', () => {
+test('início mostra o dinheiro; nível, Graninhas e sequência ficam no selo e na Jornada', () => {
   const html = renderToStaticMarkup(<DashboardPage {...pageProps} month={month} />)
-  assert.match(html, /Olá, Ana/)
   assert.match(html, /R\$\s9\.264,50/)          // saldo total das contas
   assert.match(html, /R\$\s5\.200,00/)          // receitas do mês
   assert.match(html, /R\$\s435,50/)             // despesas do mês
   assert.match(html, /R\$\s3\.000,00/)          // reserva
   assert.match(html, /R\$\s42\.264,50/)        // patrimônio (contas + bens − dívidas)
-  assert.match(html, /12 Graninha/)
-  assert.match(html, /3 dias/)
-  assert.match(html, /Aguardando sincronização/)              // classe financeira não é inventada
-  assert.match(html, /curva oficial de XP ainda não está configurada/i)
+  const hud = renderToStaticMarkup(<HeroHud state={state} onProfile={noop} />)
+  assert.match(hud, /Ana Souza/)
+  assert.match(hud, /12 <small>Graninhas/)
+  assert.match(hud, /3 <small>dias/)
+  assert.match(hud, /aguardando sincronização/)              // classe financeira não é inventada
+  assert.match(renderToStaticMarkup(<PlayerChip state={state} onClick={noop} />), /Nível 1, 12 Graninhas/)
   // O aluguel é do mês anterior: entra em "recentes", mas não nos totais do mês.
   assert.match(html, /-76% vs /)
 })
@@ -140,9 +147,10 @@ test('dashboard mostra estado vazio em vez de dados fictícios', () => {
     stats: { reserveCents: 0, netWorthCents: 0, streak: 0, financialClass: null },
   }
   const html = renderToStaticMarkup(<DashboardPage {...pageProps} state={empty} month={month} />)
-  assert.match(html, /Seu relatório começa aqui/)
-  assert.match(html, /Seu histórico começa aqui/)
-  assert.match(html, /Qual é o próximo sonho\?/)
+  assert.match(html, /R\$\s0,00/)
+  assert.match(html, /Primeiros passos/)
+  assert.doesNotMatch(html, /-?\d+% vs/, 'sem histórico não há comparação inventada')
+  assert.doesNotMatch(html, /class="category-bars"/)
 })
 
 test('gráfico inclui categorias pessoais e históricas e soma somente gastos do mês', () => {
@@ -156,11 +164,11 @@ test('gráfico inclui categorias pessoais e históricas e soma somente gastos do
     { ...entry, id: 'income', category: 'Receita excluída', type: 'income', amountCents: 90000 },
     { ...entry, id: 'adjustment', category: 'Ajuste excluído', type: 'adjustment', amountCents: 90000 },
   ] }
-  const html = renderToStaticMarkup(<DashboardPage {...pageProps} state={chartState} month={month} />)
-  const chart = html.slice(html.indexOf('Para onde foi sua grana?')).split('</section>')[0]
-  assert.match(chart, /Pets R\$\s150,00 50%/)
-  assert.match(chart, /Alimentação R\$\s100,00 33%/)
-  assert.match(chart, /Categoria antiga R\$\s50,00 17%/)
+  const html = renderToStaticMarkup(<CategoryReport entries={chartState.entries} month={month} />)
+  const chart = html
+  assert.match(chart, /<strong>Pets<\/strong><span>R\$\s150,00<\/span><small>50%/)
+  assert.match(chart, /<strong>Alimentação<\/strong><span>R\$\s100,00<\/span><small>33%/)
+  assert.match(chart, /<strong>Categoria antiga<\/strong><span>R\$\s50,00<\/span><small>17%/)
   assert.match(chart, /R\$\s300,00/)
   assert.match(chart, /<title>Pets: R\$\s150,00 \(50%\)<\/title>/)
   assert.doesNotMatch(chart, /Fora do mês|Receita excluída|Ajuste excluído/)
@@ -172,8 +180,8 @@ test('legenda do gráfico mostra todas as categorias, inclusive além das cinco 
   const chartState: State = { ...state, entries: names.map((category, index) => ({
     ...state.entries[1], id: `custom-${index}`, category, amountCents: 1000,
   })) }
-  const html = renderToStaticMarkup(<DashboardPage {...pageProps} state={chartState} month={month} />)
-  const chart = html.slice(html.indexOf('Para onde foi sua grana?')).split('</section>')[0]
+  const html = renderToStaticMarkup(<CategoryReport entries={chartState.entries} month={month} />)
+  const chart = html
   assert.equal(chart.match(/class="category-row"/g)?.length, names.length)
   for (const name of names) assert.ok(chart.includes(`<strong>${name}</strong>`))
   assert.match(chart, /R\$\s70,00/)
@@ -181,14 +189,14 @@ test('legenda do gráfico mostra todas as categorias, inclusive além das cinco 
 
 test('gráfico não cria fatias quando há somente receitas e ajustes', () => {
   const chartState: State = { ...state, entries: state.entries.filter(entry => entry.type !== 'expense') }
-  const html = renderToStaticMarkup(<DashboardPage {...pageProps} state={chartState} month={month} />)
-  const chart = html.slice(html.indexOf('Para onde foi sua grana?')).split('</section>')[0]
+  const html = renderToStaticMarkup(<CategoryReport entries={chartState.entries} month={month} />)
+  const chart = html
   assert.match(chart, /Tudo tranquilo por aqui/)
   assert.doesNotMatch(chart, /class="donut"/)
 })
 
 test('páginas financeiras renderizam com dados reais', () => {
-  const entries = renderToStaticMarkup(<EntriesPage {...pageProps} month={month} query="" entryFilter="all" setQuery={noop} setEntryFilter={noop} monthPicker={<span>outubro</span>} />)
+  const entries = renderToStaticMarkup(<EntriesPage {...pageProps} month={month} query="" entryFilter="all" setQuery={noop} setEntryFilter={noop} view="list" setView={noop} onUpdated={async () => {}} onExport={noop} />)
   assert.match(entries, /Mercado/)
   assert.match(entries, /2 movimentações encontradas/)
   assert.equal(entries.match(/class="entry-day-group"/g)?.length, 2, 'histórico agrupado visualmente por data')
@@ -198,7 +206,7 @@ test('páginas financeiras renderizam com dados reais', () => {
   assert.match(accounts, /Participa da reserva/)
 
   const wealth = renderToStaticMarkup(<WealthPage {...pageProps} />)
-  assert.match(wealth, /RESERVA FINANCEIRA/)
+  assert.match(wealth, /Reserva financeira/)
   assert.match(wealth, /Financiamento/)
   assert.match(wealth, /−\s*R\$\s12\.000,00|−R\$\s12\.000,00/)
 
@@ -214,27 +222,21 @@ test('páginas financeiras renderizam com dados reais', () => {
 
 test('seletores de tema marcam a opção ativa e listam os três modos', () => {
   const selector = renderToStaticMarkup(<ThemeSelector mode="light" onChange={noop} />)
-  assert.match(selector, /Escuro — Roxo/)
-  assert.match(selector, /Claro — Azul/)
+  assert.match(selector, />Escuro</)
+  assert.match(selector, />Claro</)
   assert.match(selector, /Automático/)
   assert.equal(selector.match(/aria-checked="true"/g)?.length, 1, 'apenas uma opção marcada como ativa')
   assert.match(selector, /Agora: claro/)
 
-  const menu = renderToStaticMarkup(<ThemeMenu mode="system" onChange={noop} />)
-  assert.doesNotMatch(menu, /aria-checked="true"/, 'menu fechado não expõe opções')
   assert.match(renderToStaticMarkup(<Brand />), /grana/)
 })
 
-test('componentes de progresso e missão são reutilizáveis e acessíveis sem embutir recompensas', () => {
+test('anel de progresso é acessível e limita o valor a 100', () => {
   const ring = renderToStaticMarkup(<ProgressRing value={140} label="Progresso da meta"><span aria-hidden="true">100%</span></ProgressRing>)
   assert.match(ring, /role="progressbar"/)
   assert.match(ring, /aria-valuenow="100"/)
   assert.match(ring, /aria-label="Progresso da meta"/)
 
-  const mission = renderToStaticMarkup(<MissionCard title="Missão fornecida pelo produto" description="A descrição vem dos dados da aplicação." progress={60} status="Ativa" />)
-  assert.match(mission, /Missão fornecida pelo produto/)
-  assert.match(mission, /aria-label="Progresso da missão: Missão fornecida pelo produto"/)
-  assert.doesNotMatch(mission, /Graninha|XP|R\$/)
 })
 
 test('todas as opções de tema são aceitas pelo tipo compartilhado', () => {
@@ -264,4 +266,38 @@ test('EntryForm uses the personal catalog and keeps historical labels visible', 
   assert.match(html, /Veterinário/)
   assert.match(html, /Veterinário antigo \(histórica\)/)
   assert.match(html, /Clínica antiga \(histórica\)/)
+})
+
+test('queda de rede não derruba a sessão; só a recusa do servidor encerra', () => {
+  for (const status of [400, 401, 403]) assert.equal(isRejectedSession(status), true)
+  for (const status of [0, 429, 500, 502, 503]) assert.equal(isRejectedSession(status), false)
+})
+
+test('datas mostram o ano só quando não é o atual', () => {
+  assert.doesNotMatch(displayDate(`${new Date().getFullYear()}-06-05`), /20\d\d/)
+  assert.match(displayDate('2019-06-05'), /2019/)
+})
+
+test('falta pagar reúne fatura, conta fixa e lançamento futuro sem repetir parcelas nem pagos', () => {
+  const base = { ...state.entries[1], amountCents: 1000 }
+  const items = payItems({
+    entries: [
+      { ...base, id: 'past', date: '2026-10-01' },
+      { ...base, id: 'future', title: 'IPVA', date: '2026-10-20' },
+      { ...base, id: 'income', type: 'income', date: '2026-10-21' },
+      { ...base, id: 'installment', cardId: 'c1', date: '2026-10-22' },
+    ],
+  }, { today: '2026-10-15', templates: [], items: [
+    { id: 'r1', title: 'Internet', status: 'overdue', dueDate: '2026-10-10', amountCents: 9990 },
+    { id: 'r2', title: 'Academia', status: 'paid', dueDate: '2026-10-11', amountCents: 8990 },
+  ] as never }, '2026-10-15')
+  assert.deepEqual(items.map(item => item.title), ['Internet', 'IPVA'], 'vencidas primeiro')
+})
+
+test('planejamento e ajustes renderizam com os controles principais', () => {
+  const planning = renderToStaticMarkup(<PlanningPage state={state} month={month} onUpdated={async () => {}} />)
+  assert.match(planning, /Orçamento/)
+  assert.match(planning, /Contas fixas/)
+  const settings = renderToStaticMarkup(<SettingsPage state={state} mode="dark" onTheme={noop} onRename={async () => true} onCategories={async () => {}} onExport={noop} onLogout={async () => {}} error="" />)
+  for (const text of ['Salvar nome', 'Aparência', 'Exportar CSV', 'Sair da conta', 'Categorias']) assert.ok(settings.includes(text), text)
 })

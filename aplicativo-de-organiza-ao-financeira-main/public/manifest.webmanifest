@@ -8,8 +8,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#111116",
-  "theme_color": "#111116",
+  "background_color": "#120e24",
+  "theme_color": "#120e24",
   "icons": [
     {
       "src": "/granae-icon.svg",

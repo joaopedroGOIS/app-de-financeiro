@@ -1,126 +1,70 @@
 /* ==========================================================================
-   Granaê — Design tokens
+   Granaê — tokens de design. Toda cor do produto mora aqui, uma vez por tema.
+   Componentes usam sempre var(--token).
    --------------------------------------------------------------------------
-   Todas as cores do produto vivem aqui. Nenhum componente deve usar um valor
-   de cor fixo: sempre `var(--token)`. Isso é o que torna a troca de tema
-   instantânea e mantém os dois temas consistentes.
-
-   - `:root`            → tokens estruturais (independentes de tema)
-   - `[data-theme]`     → tokens de cor por tema (escuro/roxo e claro/azul)
+   --rpg-* pinta só as "janelas" do jogo (saldo, Jornada, Personagem) e é o que
+   os temas e molduras da Lojinha trocam.
    ========================================================================== */
-
 :root {
-  /* Tipografia */
-  --font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: 'Manrope', 'DM Sans', system-ui, sans-serif;
+  --font-sans: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  /* Pixel só na marca, no nome do personagem e em títulos do jogo, sempre grande. */
+  --font-pixel: 'Pixelify Sans', 'Courier New', monospace;
 
-  --text-2xs: 11px;
-  --text-xs: 12px;
-  --text-sm: 13px;
-  --text-md: 14px;
-  --text-lg: 17px;
-  --text-xl: 22px;
-  --text-2xl: 30px;
-  --text-3xl: 36px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 26px;
 
-  --leading-tight: 1.2;
-  --leading-normal: 1.55;
-
-  /* Raios */
-  --radius-xs: 7px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 22px;
-  --radius-pill: 999px;
-
-  /* Espaçamento */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-7: 32px;
-  --space-8: 44px;
-  --space-9: 56px;
-
-  /* Estrutura */
-  --sidebar-width: 256px;
-  --topbar-height: 72px;
-  --content-max: 1480px;
-  --bottom-nav-height: 66px;
-
-  /* Movimento */
-  --ease: cubic-bezier(.4, 0, .2, 1);
-  --duration: 180ms;
-
-  /* Elevação neutra (usada por ambos os temas) */
-  --elevation-ring: 0 0 0 1px var(--border);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --gap: 20px;
+  --sidebar-width: 232px;
+  --bottom-nav-height: 68px;
 }
 
-/* --------------------------------------------------------------------------
-   TEMA ESCURO — ROXO
-   -------------------------------------------------------------------------- */
 :root[data-theme='dark'] {
-  --bg: #111116;
-  --bg-gradient-a: #15151d;
-  --bg-gradient-b: #111116;
-  --surface: #1a1a23;
-  --surface-raised: #22222e;
-  --surface-sunken: #15151c;
-  --surface-hover: #252530;
+  --bg: #120e24;
+  --surface: #1c1735;
+  --surface-raised: #272047;
+  --surface-sunken: #151029;
+  --surface-hover: #241d42;
+  --border: #342b5a;
+  --border-strong: #6d5fae;
+  --input-border: #6d5fae;
 
-  --border: #30303b;
-  --border-subtle: #292933;
-  --border-strong: #454550;
-  --input-border: #484856;
+  --text: #f4f1ff;
+  --text-secondary: #b9b0dc;
+  --text-muted: #a398cc;
 
-  --text: #f5f3ff;
-  --text-secondary: #a1a1b5;
-  --text-muted: #8f8fa1;
-  --text-inverse: #111116;
-
-  --primary: #8b5cf6;
-  --primary-strong: #5b21b6;
-  --primary-action-hover: #6d28d9;
-  --primary-hover: #a78bfa;
-  --primary-text: #a78bfa;
-  --primary-soft: #251d35;
-  --primary-soft-strong: #35264f;
+  --primary: #8f73ff;
+  --primary-strong: #6a49e6;
+  --primary-hover: #7a5bf0;
+  --primary-text: #c3b4ff;
+  --primary-soft: #2d2457;
   --on-primary: #ffffff;
+  --accent-2: #b9a4ff;
 
-  /* Roxos de apoio, em tons discretos para uma interface financeira. */
-  --accent: #a78bfa;
-  --accent-2: #c4b5fd;
-  --accent-soft: #292238;
+  --success: #5fe0a8;
+  --success-soft: #16382f;
+  --warning: #ffc94a;
+  --warning-soft: #3a2c14;
+  --danger: #ff8197;
+  --danger-soft: #431b30;
+  --info: #7fbcff;
+  --info-soft: #18294d;
 
-  --success: #34d399;
-  --success-soft: #142d27;
-  --warning: #fbbf24;
-  --warning-soft: #302713;
-  --danger: #fb7185;
-  --danger-soft: #351d27;
-  --info: #7c9cf5;
-  --info-soft: #1c2437;
+  --overlay: rgba(8, 5, 20, .72);
+  --shadow: 0 16px 40px rgba(0, 0, 0, .45);
+  --focus-ring: #ffc94a;
 
-  --overlay: rgba(7, 7, 10, .76);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .22);
-  --shadow-md: 0 12px 28px rgba(0, 0, 0, .24);
-  --shadow-lg: 0 28px 72px rgba(0, 0, 0, .38);
-  --focus-ring: #a78bfa;
+  --rpg-win-top: #2c2068;
+  --rpg-win-bottom: #17103c;
+  --rpg-frame: #ece7ff;
+  --rpg-frame-inner: #5a47c8;
+  --rpg-gold: #ffc94a;
+  --rpg-gold-text: #ffc94a;
 
-  /* Superfícies de destaque: violetas suaves, sem brilho neon. */
-  --hero-from: #1b1924;
-  --hero-via: #252032;
-  --hero-to: #302543;
-  --hero-text: #f5f3ff;
-  --hero-muted: #c4bfd2;
-  --hero-border: rgba(167, 139, 250, .18);
-  --hero-fill: rgba(255, 255, 255, .045);
-  --hero-success: #6ee7b7;
-
-  /* Categorias de gasto */
   --cat-alimentacao: #fb923c;
   --cat-alimentacao-soft: #33251a;
   --cat-moradia: #a78bfa;
@@ -139,75 +83,49 @@
   --cat-outros-soft: #282832;
   --cat-default: #a78bfa;
   --cat-default-soft: #292238;
-
-  /* Gráficos */
-  --chart-grid: #30303b;
-  --chart-axis: #a1a1b5;
-  --chart-area-from: rgba(139, 92, 246, .22);
-  --chart-area-to: rgba(139, 92, 246, 0);
-  --chart-negative: #fb7185;
 }
 
-/* --------------------------------------------------------------------------
-   TEMA CLARO — AZUL
-   -------------------------------------------------------------------------- */
 :root[data-theme='light'] {
-  --bg: #f4f7fc;
-  --bg-gradient-a: #eef3fb;
-  --bg-gradient-b: #f4f7fc;
+  --bg: #f2f2fb;
   --surface: #ffffff;
   --surface-raised: #ffffff;
-  --surface-sunken: #f7f9fd;
-  --surface-hover: #f5f8fd;
+  --surface-sunken: #ebebf8;
+  --surface-hover: #f5f4fd;
+  --border: #dcdaf0;
+  --border-strong: #7d77b0;
+  --input-border: #8680b4;
 
-  --border: #e2e8f0;
-  --border-subtle: #edf1f7;
-  --border-strong: #cbd5e1;
-  --input-border: #7f8ea6;
+  --text: #1d1747;
+  --text-secondary: #4f4880;
+  --text-muted: #5d5689;
 
-  --text: #172033;
-  --text-secondary: #64748b;
-  --text-muted: #5a6980;
-  --text-inverse: #ffffff;
-
-  --primary: #2563eb;
-  --primary-strong: #1d4ed8;
-  --primary-action-hover: #1e40af;
-  --primary-hover: #1e40af;
-  /* Azul profundo garantido para texto pequeno (6,7:1 sobre superfície). */
-  --primary-text: #1d4ed8;
-  --primary-soft: #eaf1fe;
-  --primary-soft-strong: #d8e5fd;
+  --primary: #5b3be0;
+  --primary-strong: #5b3be0;
+  --primary-hover: #4a2cc8;
+  --primary-text: #4a2cc8;
+  --primary-soft: #e9e4ff;
   --on-primary: #ffffff;
+  --accent-2: #8f6bff;
 
-  /* Secundárias: azul claro e azul profundo */
-  --accent: #60a5fa;
-  --accent-2: #1e3a8a;
-  --accent-soft: #e8f1fe;
+  --success: #0c7350;
+  --success-soft: #dff4ea;
+  --warning: #855000;
+  --warning-soft: #fdf0d5;
+  --danger: #bd2343;
+  --danger-soft: #fde8ec;
+  --info: #2a59ba;
+  --info-soft: #e5edfd;
 
-  --success: #047857;
-  --success-soft: #e2f4ec;
-  --warning: #92400e;
-  --warning-soft: #fdf3e3;
-  --danger: #c02626;
-  --danger-soft: #fdeaea;
-  --info: #1d4ed8;
-  --info-soft: #e8f0fe;
+  --overlay: rgba(29, 23, 71, .45);
+  --shadow: 0 16px 40px rgba(29, 23, 71, .18);
+  --focus-ring: #5b3be0;
 
-  --overlay: rgba(23, 32, 51, .45);
-  --shadow-sm: 0 1px 2px rgba(23, 32, 51, .06);
-  --shadow-md: 0 10px 30px rgba(23, 32, 51, .08);
-  --shadow-lg: 0 28px 70px rgba(23, 32, 51, .16);
-  --focus-ring: #2563eb;
-
-  --hero-from: #1d4ed8;
-  --hero-via: #1e40af;
-  --hero-to: #1e3a8a;
-  --hero-text: #ffffff;
-  --hero-muted: #dbeafe;
-  --hero-border: rgba(255, 255, 255, .34);
-  --hero-fill: rgba(255, 255, 255, .16);
-  --hero-success: #6ee7b7;
+  --rpg-win-top: #ffffff;
+  --rpg-win-bottom: #ecebff;
+  --rpg-frame: #2c2068;
+  --rpg-frame-inner: #b7aeea;
+  --rpg-gold: #ffc94a;
+  --rpg-gold-text: #855000;
 
   --cat-alimentacao: #ea580c;
   --cat-alimentacao-soft: #fdf0e6;
@@ -227,25 +145,4 @@
   --cat-outros-soft: #eef2f7;
   --cat-default: #7c3aed;
   --cat-default-soft: #f2ecfe;
-
-  --chart-grid: #e7ecf5;
-  --chart-axis: #64748b;
-  --chart-area-from: rgba(37, 99, 235, .26);
-  --chart-area-to: rgba(37, 99, 235, 0);
-  --chart-negative: #ea580c;
-}
-
-/* Movimentos reduzidos respeitados nos dois temas */
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --duration: 1ms;
-  }
-  *,
-  *::before,
-  *::after {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
-    scroll-behavior: auto !important;
-  }
 }

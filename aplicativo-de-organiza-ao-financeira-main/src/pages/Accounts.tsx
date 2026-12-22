@@ -1,67 +1,43 @@
-import { CircleHelp, Landmark, Pencil, Plus, ShieldCheck, Trash2, Wallet } from 'lucide-react'
+import { Banknote, Landmark, PiggyBank, Plus, TrendingUp, Wallet } from 'lucide-react'
 import { currency } from '../data'
-import { Button, EmptyState } from '../ui'
+import type { Account } from '../data'
+import { Button, Card, EmptyState, Help } from '../ui'
 import type { PageProps } from './shared'
 
-export function AccountsPage({ state, go, open, editAccount, requestRemove }: PageProps) {
-  const balance = state.accounts.reduce((sum, account) => sum + account.balanceCents, 0)
-  const openAccount = () => { editAccount(null); open('account') }
+const icons = { corrente: Landmark, 'poupança': PiggyBank, dinheiro: Banknote, investimento: TrendingUp, outro: Wallet }
+
+export function AccountsPage({ state, open, editAccount }: PageProps) {
+  const total = (list: Account[]) => list.reduce((sum, account) => sum + account.balanceCents, 0)
+  const groups = [
+    { title: 'Dia a dia', accounts: state.accounts.filter(account => !account.isReserve) },
+    { title: 'Reserva', accounts: state.accounts.filter(account => account.isReserve) },
+  ].filter(group => group.accounts.length)
+
+  if (!state.accounts.length) return <EmptyState icon={<Wallet size={26} />} title="Vamos criar sua primeira conta?" text="Comece pela que você usa no dia a dia e informe o saldo de hoje." action={<Button onClick={() => { editAccount(null); open('account') }}><Plus size={17} />Adicionar conta</Button>} />
 
   return (
     <>
-      <div className="page-feature">
-        <span className="feature-icon"><Landmark size={26} /></span>
-        <div className="page-feature-text">
-          <span className="feature-overline">SALDO TOTAL DAS CONTAS</span>
-          <strong>{currency(balance)}</strong>
-          <p>Soma dos saldos das suas contas, incluindo aquelas marcadas como reserva.</p>
-        </div>
+      <div className="headline"><span>Saldo total</span><strong className={total(state.accounts) < 0 ? 'negative' : ''}>{currency(total(state.accounts))}</strong></div>
+      <div className="two-columns">
+        {groups.map(group => (
+          <Card key={group.title}>
+            <div className="card-header"><h2 className="card-title">{group.title}</h2><strong className="card-total">{currency(total(group.accounts))}</strong></div>
+            <div className="rows">
+              {group.accounts.map(account => {
+                const Icon = icons[account.type] ?? Wallet
+                return (
+                  <button type="button" className="row" key={account.id} onClick={() => { editAccount(account); open('account') }} aria-label={`Editar ${account.name}, ${currency(account.balanceCents)}`}>
+                    <span className="row-icon"><Icon size={18} /></span>
+                    <span className="row-main"><strong>{account.name}</strong><small>{[account.type.replace(/^./, letter => letter.toUpperCase()), account.isReserve ? 'Participa da reserva' : '', account.description].filter(Boolean).join(', ')}</small></span>
+                    <strong className={`row-value ${account.balanceCents < 0 ? 'negative' : ''}`}>{currency(account.balanceCents)}</strong>
+                  </button>
+                )
+              })}
+            </div>
+          </Card>
+        ))}
       </div>
-
-      <div className="section-heading">
-        <div>
-          <h2>Suas contas</h2>
-          <p>Os saldos incluem o valor inicial, as movimentações e os pagamentos de fatura.</p>
-        </div>
-        <span className="count-pill">{state.accounts.length} {state.accounts.length === 1 ? 'conta' : 'contas'}</span>
-      </div>
-
-      {state.accounts.length ? (
-        <div className="tile-grid">
-          {state.accounts.map(account => (
-            <article className="tile" key={account.id}>
-              <div className="tile-top">
-                <span className={`tile-icon ${account.isReserve ? 'success' : ''}`}><Landmark size={21} /></span>
-                <div className="tile-actions">
-                  <button type="button" className="icon-button" onClick={() => { editAccount(account); open('account') }} aria-label={`Editar ${account.name}`} title="Editar"><Pencil size={16} /></button>
-                  <button type="button" className="icon-button danger" onClick={() => requestRemove({ path: `/accounts/${account.id}`, title: 'Excluir conta', description: `Excluir a conta “${account.name}”? Contas com movimentações não podem ser excluídas, para preservar seu histórico.` })} aria-label={`Excluir ${account.name}`} title="Excluir"><Trash2 size={16} /></button>
-                </div>
-              </div>
-              <span className="tile-type">{account.type}</span>
-              <h3>{account.name}</h3>
-              <strong className={`tile-balance ${account.balanceCents < 0 ? 'negative' : ''}`}>{currency(account.balanceCents)}</strong>
-              {account.description && <p className="tile-description">{account.description}</p>}
-              <div className="tile-footer">
-                {account.isReserve ? <span className="reserve-tag"><ShieldCheck size={13} />Participa da reserva</span> : <span>Conta financeira</span>}
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <EmptyState icon={<Wallet size={30} />} title="Vamos criar sua primeira conta?" text="Cadastre uma conta para começar a registrar entradas e gastos." action={<Button onClick={openAccount}><Plus size={17} />Adicionar conta</Button>} />
-      )}
-
-      <div className="info-note">
-        <CircleHelp size={19} />
-        <p><strong>Como funciona o saldo?</strong> O valor inicial é definido ao criar a conta. Depois, receitas, gastos, ajustes e pagamentos de fatura alteram o saldo calculado. Para corrigir um saldo existente, registre um ajuste — assim o histórico é preservado.</p>
-      </div>
-
-      {!state.accounts.length && (
-        <div className="info-note">
-          <CircleHelp size={19} />
-          <p>Precisa de ajuda? Comece pela conta que você usa no dia a dia e marque como reserva apenas o que realmente está guardado. Você pode <button type="button" className="text-action" onClick={() => go('wealth')}>ver reserva e patrimônio</button> a qualquer momento.</p>
-        </div>
-      )}
+      <Help title="O saldo está diferente do banco?"><p>O saldo parte do valor inicial e muda com receitas, gastos, ajustes e pagamentos de fatura. Para corrigir, toque em Registrar, escolha Ajuste e informe a diferença. Assim o histórico continua certo.</p></Help>
     </>
   )
 }

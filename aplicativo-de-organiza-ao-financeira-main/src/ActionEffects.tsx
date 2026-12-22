@@ -49,7 +49,7 @@ export function RewardCelebration({ effect, onClose, preview=false }: { effect: 
       <span className="reward-glint">✦</span><span className="reward-glint reward-glint-small">✦</span>
     </div>
     <div className="reward-celebration-copy" role="status" aria-live="polite" aria-atomic="true">
-      <small className="reward-kicker">{preview?'DEMONSTRAÇÃO':effect.level ? 'NOVA CONQUISTA' : kind==='coins' ? 'RECOMPENSA RECEBIDA' : 'MAIS UM PASSO'}</small>
+      <small className="reward-kicker">{preview?'Demonstração':effect.level ? 'Nova conquista' : kind==='coins' ? 'Recompensa recebida' : 'Mais um passo'}</small>
       <strong>{effect.level ? `Você chegou ao nível ${effect.level}!` : kind==='coins' ? 'Sua dedicação vale ouro.' : 'Sua evolução continua.'}</strong>
       <div className="reward-gains">
         {effect.xp > 0 && <span><Sparkles size={16} aria-hidden="true" /><b>+{effect.xp}</b> XP</span>}
