@@ -98,7 +98,7 @@ test('cadastro só pede identificação parcial e formulários mostram prévia e
   assert.match(pay,/Pagamentos parciais/)
 })
 test('lançamentos de cartão não oferecem edição de lançamento bancário',()=>{
-  const html=renderToStaticMarkup(<EntryRow entry={cardExpenseEntries(state)[0]} account="Meu cartão" onEdit={noop} onRemove={noop}/>)
+  const html=renderToStaticMarkup(<EntryRow entry={cardExpenseEntries(state)[0]} account="Meu cartão" onEdit={noop}/>)
   assert.doesNotMatch(html,/aria-label="Editar|aria-label="Arquivar/)
   assert.match(html,/Em Cartões/)
 })

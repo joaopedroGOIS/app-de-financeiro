@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Check, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
+import { Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { api, json } from './data'
 import type { UserCategory, UserSubcategory } from './data'
 import { Button } from './ui'
@@ -46,9 +46,10 @@ function CategoryRow({ category, subcategories, onUpdated }: {
   }
 
   return (
-    <article className={`category-manager-item ${category.archivedAt ? 'is-archived' : ''}`}>
+    <details className={`category-manager-item ${category.archivedAt ? 'is-archived' : ''}`}>
+      <summary>{category.name}<small>{category.archivedAt ? 'Arquivada' : subcategories.length ? `${subcategories.length} ${subcategories.length === 1 ? 'subcategoria' : 'subcategorias'}` : ''}</small></summary>
       <div className="category-manager-row">
-        <label className="category-manager-name">Categoria
+        <label className="category-manager-name">Nome
           <input maxLength={40} required value={name} disabled={!!category.archivedAt || pending} onChange={event => setName(event.target.value)} />
         </label>
         {!category.archivedAt && name.trim() !== category.name && (
@@ -73,7 +74,7 @@ function CategoryRow({ category, subcategories, onUpdated }: {
         </>
       )}
       {error && <p className="category-manager-error" role="alert">{error}</p>}
-    </article>
+    </details>
   )
 }
 
@@ -132,8 +133,8 @@ export function CategoryManager({ categories, subcategories, onUpdated }: {
   return (
     <section className="category-manager" aria-labelledby="category-manager-title">
       <div className="category-manager-heading">
-        <h3 id="category-manager-title">Minhas categorias</h3>
-        <p>Personalize categorias e subcategorias. Renomear ou arquivar não altera movimentações antigas.</p>
+        <h2 className="card-title" id="category-manager-title">Categorias</h2>
+        <p className="card-description">Toque em uma categoria para renomear, arquivar ou criar subcategorias. O histórico não muda.</p>
       </div>
       <form className="category-manager-create" onSubmit={createCategory}>
         <label>Tipo
@@ -141,7 +142,7 @@ export function CategoryManager({ categories, subcategories, onUpdated }: {
             {Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <label>Nome da categoria
+        <label>Nova categoria
           <input required maxLength={40} placeholder="Ex.: Pet, Cursos, Bônus" value={name} onChange={event => setName(event.target.value)} />
         </label>
         <Button type="submit" disabled={pending || !name.trim()}><Plus size={16} />Adicionar</Button>
@@ -149,7 +150,7 @@ export function CategoryManager({ categories, subcategories, onUpdated }: {
       {error && <p className="category-manager-error" role="alert">{error}</p>}
       {grouped.map(group => (
         <div className="category-manager-group" key={group.type}>
-          <h4>{typeLabels[group.type]}</h4>
+          <h3>{typeLabels[group.type]}</h3>
           {group.rows.length ? group.rows.map(category => (
             <CategoryRow
               key={category.id}
@@ -160,7 +161,6 @@ export function CategoryManager({ categories, subcategories, onUpdated }: {
           )) : <p className="category-manager-hint">Nenhuma categoria neste grupo.</p>}
         </div>
       ))}
-      <p className="category-manager-hint"><Check size={14} />Cada usuário vê e altera apenas o próprio catálogo.</p>
     </section>
   )
 }

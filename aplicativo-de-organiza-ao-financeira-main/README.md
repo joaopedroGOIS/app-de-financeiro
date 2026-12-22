@@ -34,7 +34,7 @@ npm run build  # checagem TypeScript e build do frontend
 
 A economia aprovada em 15/10/2026 agora é processada no Supabase, com ledger imutável, idempotência, curva dos níveis 1–100 e classes pela reserva elegível. Consulte [Gamificação: regras, arquitetura, testes e pendências](./GAMIFICATION_RELEASE.md). A extensão de [missões, Metas, Sonhos e economia diária](./MISSIONS_RELEASE.md) usa as definições e a confirmação manual aprovadas em 16/10/2026.
 
-Ainda não há integração bancária, sincronização com Base44, painel administrativo, histórico de classes e snapshots, motor de hábitos/missões/conquistas, inventário, loja, Tio Gansinhas animado, trilha completa de auditoria ou proteção de produção contra abuso (rate limiting, proteção contra fraude, operação multi-instância). Não use esta versão como serviço financeiro de produção sem essas etapas e revisão de segurança. Os dados ficam no Supabase e seguem a política de backup do projeto; o CSV exporta movimentações, não é um backup completo.
+Ainda não há integração bancária, sincronização com Base44, painel administrativo, Tio Gansinhas animado, trilha completa de auditoria nem proteção de produção contra abuso (rate limiting, antifraude). Não use esta versão como serviço financeiro de produção sem essas etapas e revisão de segurança. Os dados ficam no Supabase e seguem a política de backup do projeto; o CSV exporta movimentações, não é um backup completo.
 
 **Importante:** aportes em objetivos registram progresso, não transferem dinheiro nem alteram o saldo das contas. Registre a movimentação da conta separadamente se ela ocorreu. Reserva não deve ser gasta automaticamente para Sonhos.
 
@@ -42,32 +42,34 @@ Ainda não há integração bancária, sincronização com Base44, painel admini
 
 Dois temas oficiais, definidos uma única vez em `src/styles/tokens.css`:
 
-- **Escuro — Roxo (padrão):** fundo `#111116`, superfície `#1A1A23`, cards elevados `#22222E`, roxo principal `#8B5CF6`, roxo luminoso `#A78BFA`, roxo profundo `#5B21B6`, texto `#F5F3FF`, texto secundário `#A1A1B5`, positivo `#34D399`, alertas `#FB7185`, bordas `#30303B`.
-- **Claro — Azul:** fundo `#F4F7FC`, superfície `#FFFFFF`, azul principal `#2563EB`, azul claro `#60A5FA`, texto `#172033`, texto secundário `#64748B`, bordas `#E2E8F0`.
+- **Escuro (padrão):** fundo `#120e24`, superfície `#1c1735`, roxo `#8f73ff`, moeda `#ffc94a`.
+- **Claro:** fundo `#f2f2fb`, superfície `#ffffff`, roxo `#5b3be0`.
 
-As cores semânticas vivem em `src/styles/tokens.css`, permitindo que a troca de tema repinte a interface inteira. Texto, superfícies, estados e foco têm tokens próprios; o layout mantém foco visível e respeita `prefers-reduced-motion`.
+Telas de dinheiro usam superfície lisa com uma borda. A moldura de RPG (`.window`) aparece só onde o personagem está: saldo do Início, Jornada e Personagem. Os tokens `--rpg-*` são os que os temas e molduras da Lojinha trocam. A fonte pixel fica na marca e em títulos do jogo; todo o resto usa Nunito.
 
-**Seletor** (perfil → *Aparência do aplicativo*, e também no menu do cabeçalho):
+Texto, superfícies, estados e foco têm tokens próprios; o layout mantém foco visível e respeita `prefers-reduced-motion`.
+
+**Seletor** (Ajustes → *Aparência*):
 
 | Modo | Comportamento |
 | --- | --- |
-| Escuro — Roxo | Sempre o tema escuro. **Padrão quando não há preferência salva.** |
-| Claro — Azul | Sempre o tema claro. |
+| Escuro | Sempre o tema escuro. **Padrão quando não há preferência salva.** |
+| Claro | Sempre o tema claro. |
 | Automático | Acompanha `prefers-color-scheme` do dispositivo e reage à mudança em tempo real. |
 
 - A troca é imediata, sem recarregar a página; a opção ativa fica marcada com ícone de conferência e `aria-checked`.
 - A preferência é gravada em `localStorage` e, com sessão ativa, sincronizada com a conta (tabela `user_preferences`, coluna `theme` nula até a primeira escolha) — assim vale entre dispositivos.
 - Um script inline em `index.html` aplica o tema salvo antes da primeira pintura, evitando mostrar o tema errado no carregamento.
 
-Componentes reutilizáveis em `src/ui.tsx`: cabeçalhos de página, botões, cartões financeiros e de metas, molde visual de missão, badges (incluindo raridades), anel e barra de progresso, campos, modais, estados de carregamento/erro/vazio, confirmações, toasts, gráfico de linha e rosca em SVG próprio (sem dependência nova) e seletores de tema. O cartão de missão é somente uma peça visual e não é preenchido: este repositório ainda não possui dados ou motor de missões. Ícones são `lucide-react`; emojis aparecem apenas onde são dados do usuário (símbolo de objetivo).
+Componentes reutilizáveis em `src/ui.tsx`: cabeçalho de página, botões, cartões, ajuda sob demanda (`Help`), badges, anel e barra de progresso, modais, estados de carregamento/erro/vazio, confirmações, toasts, gráfico de rosca em SVG próprio e seletor de tema. Ícones são `lucide-react`; emojis aparecem apenas onde são dados do usuário (símbolo de objetivo).
 
 ## Arquitetura
 
 - `src/theme.ts`: modos de tema, resolução, persistência e aplicação no documento.
 - `src/styles/tokens.css`: tokens de design (cores, raios, espaçamento, sombras) por tema.
-- `src/styles.css`: design system, layout e páginas, sempre sobre tokens.
+- `src/styles/app.css`: estrutura, componentes e páginas, sempre sobre tokens. `src/styles/effects.css`: celebração de recompensas.
 - `src/ui.tsx`: componentes visuais reutilizáveis e gráficos SVG.
-- `src/pages/`: uma página por arquivo (dashboard, movimentações, contas, patrimônio, objetivos, jornada).
+- `src/pages/`: uma página por arquivo (início, extrato, contas, cartões, planejamento, metas, patrimônio, jornada, personagem, ajustes).
 - `src/forms.tsx`: formulários, com os mesmos campos e regras aceitos pelo servidor.
 - `src/App.tsx`: shell, navegação, topbar, modais e sincronização do tema com a conta.
 - `src/data.ts`: cliente do Supabase (Auth + Data API), traduz as operações da interface em consultas e RPCs e calcula saldos, reserva e patrimônio.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {levelProgress,rewardFeedback,PlayerSummary,RewardHistory} from './gamification'
 import type {Gamification,State} from './data'
-import {DashboardPage} from './pages/Dashboard'
+import {PlayerChip} from './components/RpgHud'
 import {JourneyPage} from './pages/Journey'
 
 const progress={xp_total:110,level:2,graninha_balance:25,currentLevelXp:100,nextLevelXp:250,curveVersion:'test-only'}
@@ -18,14 +18,15 @@ test('feedback só anuncia aumentos confirmados e identifica passagem por vário
  assert.equal(rewardFeedback(progress,{...progress,xp_total:105}),'')
  assert.equal(rewardFeedback(progress,{...progress,xp_total:125,graninha_balance:35,level:4}),'+15 XP · +10 Graninhas · Você chegou ao nível 4!')
 })
-test('dashboard, perfil e evolução apresentam a mesma projeção e histórico do servidor',()=>{
+test('selo, resumo e Jornada apresentam a mesma projeção do servidor sem códigos internos',()=>{
  const state:State={user:{id:'u',name:'Ana',email:''},accounts:[],entries:[],archivedEntries:[],assets:[],goals:[],progress,gamification:game,preferences:{theme:'dark'},stats:{reserveCents:200000,netWorthCents:200000,streak:3,financialClass:'Poupador'}}
- const noop=()=>{};const props={state,go:noop,open:noop,editEntry:noop,editAccount:noop,editAsset:noop,editGoal:noop,contributeTo:noop,requestRemove:noop,toast:noop}
+ const noop=()=>{};const props={state,go:noop,open:noop,editEntry:noop,editAccount:noop,editAsset:noop,editGoal:noop,contributeTo:noop,newEntry:noop,toast:noop}
  const profile=renderToStaticMarkup(<><PlayerSummary progress={progress} streak={3}/><RewardHistory game={game}/></>)
- const dashboard=renderToStaticMarkup(<DashboardPage {...props} month="2026-10"/> )
+ const chip=renderToStaticMarkup(<PlayerChip state={state} onClick={noop}/>)
  const journey=renderToStaticMarkup(<JourneyPage {...props}/> )
- for(const html of [profile,dashboard,journey]){assert.match(html,/110/);assert.match(html,/25/);assert.match(html,/Registro financeiro diário/);assert.match(html,/test-only/)}
- assert.match(dashboard,/Poupador/)
+ for(const html of [profile,journey]){assert.match(html,/110|10 de 150 XP/);assert.match(html,/25/);assert.match(html,/Registro financeiro diário/);assert.doesNotMatch(html,/test-only|daily_record/)}
+ assert.match(chip,/Nível 2, 25 Graninhas/)
+ assert.match(journey,/Poupador/)
 })
 test('histórico distingue pendências de recompensas confirmadas e preserva ajustes',()=>{
  const html=renderToStaticMarkup(<RewardHistory game={{...game,pending:1,rewards:[{...game.rewards[0],amount:-2,adjustment_of:'old'}]}}/> )

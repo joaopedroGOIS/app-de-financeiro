@@ -1,7 +1,7 @@
 import { MoneyInput } from '../components/MoneyInput'
 import { useRef, useState } from 'react'
 import { CsvImport } from '../CsvImportDialog'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { Archive, Check, CreditCard as CreditCardIcon, Plus, Pencil, ShoppingBag, Wallet } from 'lucide-react'
 import { api, currency, dateToday, displayDate, inputMoney, json, monthName, monthShift, percent, toCents } from '../data'
 import type { Account, State, UserCategory, UserSubcategory } from '../data'
@@ -9,7 +9,7 @@ import { cardBills, cardOutstanding, emptyCardState, firstCardBill, installmentP
 import { relevantCardBill } from '../creditCards'
 import { CardCommitments, CardPurchaseHistory } from './CreditCardInsights'
 import type { CardBill, CreditCard } from '../creditCards'
-import { Badge, Button, Card, CardHeader, EmptyState, InlineError, Modal, MonthPicker, ProgressBar } from '../ui'
+import { Badge, Button, Card, CardHeader, EmptyState, Help, InlineError, Modal, MonthPicker, PageHeading, ProgressBar } from '../ui'
 
 type SaveForm = { error: string; onSubmit: (body: any, key: string) => Promise<void> }
 
@@ -38,7 +38,7 @@ export function CreditCardForm({ initial, error, onSubmit }: SaveForm & { initia
   </form>
 }
 
-export function CardPurchaseForm({ card, availableCents, categories, subcategories, error, onSubmit }: SaveForm & { card: CreditCard; availableCents: number; categories: UserCategory[]; subcategories: UserSubcategory[] }) {
+export function CardPurchaseForm({ card, availableCents, categories, subcategories, error, onSubmit, children }: SaveForm & { children?: ReactNode; card: CreditCard; availableCents: number; categories: UserCategory[]; subcategories: UserSubcategory[] }) {
   const active = categories.filter(c=>c.type==='expense' && !c.archivedAt)
   const [title,setTitle] = useState(''), [value,setValue] = useState(''), [date,setDate] = useState(dateToday())
   const [hasInterest,setHasInterest] = useState(false), [interest,setInterest] = useState('')
@@ -54,12 +54,10 @@ export function CardPurchaseForm({ card, availableCents, categories, subcategori
   const parent = active.find(c=>c.name===category), subs = subcategories.filter(s=>s.categoryId===parent?.id && !s.archivedAt)
   const submit = async (event: FormEvent) => { event.preventDefault(); setPending(true); try { await onSubmit({cardId:card.id,title,principalCents:principal,interestCents,date,installments:count,firstMonth:first,category,subcategory,note},key) } finally { setPending(false) } }
   return <form className="form" onSubmit={submit}>
-    <p className="form-description">{card.name} · Limite disponível: <strong>{currency(availableCents)}</strong>. O valor total da compra compromete o limite.</p>
-    <label>Descrição<input autoFocus required maxLength={80} placeholder="Ex.: Compra no mercado" value={title} onChange={e=>setTitle(e.target.value)} /></label>
-    <div className="form-row">
-      <label>Valor original, sem juros (R$)<MoneyInput min="0.01" max={inputMoney(availableCents)} required value={value} onValueChange={setValue} /></label>
-      <label>Data da compra<input type="date" required max={dateToday()} value={date} onChange={e=>{setDate(e.target.value);setFirstMonth('')}} /></label>
-    </div>
+    {children}
+    <p className="form-description">{card.name}: <strong>{currency(availableCents)}</strong> de limite disponível.</p>
+    <label className="amount-field">Valor original, sem juros (R$)<MoneyInput autoFocus min="0.01" max={inputMoney(availableCents)} required value={value} onValueChange={setValue} /></label>
+    <label>Descrição<input required maxLength={80} placeholder="Ex.: Compra no mercado" value={title} onChange={e=>setTitle(e.target.value)} /></label>
     <label className="check-field"><input type="checkbox" checked={hasInterest} onChange={e=>setHasInterest(e.target.checked)}/><span>Esta compra tem juros</span></label>
     {hasInterest && <>
       <label>Informar juros em<select value={interestMode} onChange={e=>setInterestMode(e.target.value)}><option value="amount">Valor em reais (R$)</option><option value="percentage">Porcentagem total (%)</option></select></label>
@@ -77,10 +75,11 @@ export function CardPurchaseForm({ card, availableCents, categories, subcategori
       <label>Categoria<select required value={category} onChange={e=>{setCategory(e.target.value);setSubcategory('')}}>{active.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select></label>
       {subs.length>0 && <label>Subcategoria<select value={subcategory} onChange={e=>setSubcategory(e.target.value)}><option value="">Sem subcategoria</option>{subs.map(s=><option key={s.id} value={s.name}>{s.name}</option>)}</select></label>}
     </div>
-    {!active.length && <InlineError>Crie uma categoria de gasto em Meu perfil antes de registrar a compra.</InlineError>}
+    {!active.length && <InlineError>Crie uma categoria de gasto em Ajustes antes de registrar a compra.</InlineError>}
+    <label>Data da compra<input type="date" required max={dateToday()} value={date} onChange={e=>{setDate(e.target.value);setFirstMonth('')}} /></label>
     <label>Observação (opcional)<input maxLength={300} value={note} onChange={e=>setNote(e.target.value)} /></label>
     {preview.length>0 && <details className="card-installment-preview"><summary>{count===1 ? 'Compra à vista no crédito' : `${count} parcelas`} · primeira em {displayDate(preview[0].dueDate)}</summary><ul>{preview.map(p=><li key={p.number}>{p.number}/{count} · {displayDate(p.dueDate)} · {currency(p.amountCents)}</li>)}</ul></details>}
-    <p className="form-description">Cada parcela entra nas despesas do mês do vencimento. O pagamento da fatura não será uma nova despesa. Se o banco usar outra primeira fatura, ajuste o mês acima.</p>
+    <p className="form-description">Cada parcela conta como gasto no mês em que vence. Se o banco usar outra primeira fatura, ajuste o mês acima.</p>
     {error && <InlineError>{error}</InlineError>}
     <Button type="submit" wide disabled={pending || !active.length || !preview.length || principal<=0 || (hasInterest && interestCents<=0) || total>availableCents}>{pending?'Registrando...':'Registrar compra'}</Button>
   </form>
@@ -91,12 +90,12 @@ export function CardPaymentForm({ bill, accounts, error, onSubmit }: SaveForm & 
   const [key] = useState(()=>crypto.randomUUID()), [pending,setPending] = useState(false)
   const submit = async (event: FormEvent) => { event.preventDefault(); setPending(true); try { await onSubmit({cardId:bill.cardId,month:bill.month,accountId,amountCents:toCents(value),date,note},key) } finally { setPending(false) } }
   return <form className="form" onSubmit={submit}>
-    <p className="form-description">Registre um pagamento que você já realizou. Saldo da fatura: <strong>{currency(bill.remainingCents)}</strong>. O valor sairá do saldo da conta selecionada e liberará limite no cartão.</p>
+    <p className="form-description">Registre um pagamento que você já fez. Faltam <strong>{currency(bill.remainingCents)}</strong> nesta fatura. O valor sai do saldo da conta escolhida.</p>
     <label>Conta de origem<select required value={accountId} onChange={e=>setAccountId(e.target.value)}>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {currency(a.balanceCents)}</option>)}</select></label>
-    {!accounts.length && <InlineError>Adicione uma conta em Minhas contas para registrar o pagamento.</InlineError>}
+    {!accounts.length && <InlineError>Adicione uma conta em Contas para registrar o pagamento.</InlineError>}
     <div className="form-row"><label>Valor pago (R$)<MoneyInput min="0.01" max={inputMoney(bill.remainingCents)} required value={value} onValueChange={setValue} /></label><label>Data do pagamento<input type="date" max={dateToday()} required value={date} onChange={e=>setDate(e.target.value)} /></label></div>
     <label>Observação (opcional)<input maxLength={300} value={note} onChange={e=>setNote(e.target.value)} /></label>
-    <p className="form-description">Pagamentos parciais ficam registrados; o restante continua em aberto. Juros e encargos devem ser registrados como compras separadas.</p>
+    <p className="form-description">Pagamentos parciais são aceitos; o restante continua em aberto.</p>
     {error && <InlineError>{error}</InlineError>}
     <Button type="submit" wide disabled={pending || !accounts.length}>{pending?'Registrando...':'Registrar pagamento'}</Button>
   </form>
@@ -131,20 +130,18 @@ export function CreditCardsPage({ state, onUpdated, toast, month: fallbackMonth 
   const remove = async () => { if(!confirm)return; setBusy(true); try { await api(confirm.path,{method:'DELETE'});await onUpdated();setConfirm(null);toast('Registro atualizado.')} catch(err){toast((err as Error).message,'error')} finally {setBusy(false)} }
   if (state.creditCardsEnabled===false) return <EmptyState icon={<CreditCardIcon size={30}/>} title="Cartões em preparação" text="O cadastro de cartões será liberado assim que a atualização do banco de dados for concluída." />
   return <>
-    <div className="section-heading"><div><h2>Seus cartões</h2><p>Limite, compras e faturas em um só lugar.</p></div><Button onClick={()=>open('create')}><Plus size={17}/>Adicionar cartão</Button></div>
+    <PageHeading title="Cartões" action={<Button variant="secondary" onClick={()=>open('create')}><Plus size={17}/>Adicionar cartão</Button>}/>
     {data.cards.some(c=>c.archivedAt) && <label className="check-field"><input type="checkbox" checked={showArchived} onChange={e=>setShowArchived(e.target.checked)}/><span>Mostrar cartões arquivados</span></label>}
     {cards.length ? <>
-      <div className="credit-card-tabs" role="group" aria-label="Selecionar cartão">{cards.map(c=><button type="button" key={c.id} className={`credit-card-tab ${selected?.id===c.id?'active':''}`} aria-pressed={selected?.id===c.id} onClick={()=>setSelectedId(c.id)}><CreditCardIcon size={18}/><span>{c.name}{c.lastFour ? ` · ${c.lastFour}`:''}{c.archivedAt?' · Arquivado':''}</span></button>)}</div>
+      {cards.length>1 && <div className="credit-card-tabs" role="group" aria-label="Selecionar cartão">{cards.map(c=><button type="button" key={c.id} className={`credit-card-tab ${selected?.id===c.id?'active':''}`} aria-pressed={selected?.id===c.id} onClick={()=>setSelectedId(c.id)}><CreditCardIcon size={18}/><span>{c.name}{c.lastFour ? ` · ${c.lastFour}`:''}{c.archivedAt?' · Arquivado':''}</span></button>)}</div>}
       {selected && <>
-        {!selected.archivedAt && <CsvImport state={state} initialCardId={selected.id} onUpdated={onUpdated}/>}
-        <Card className="credit-card-overview"><div className="section-heading"><div><h2>{selected.name}</h2><p>{selected.lastFour ? `Final ${selected.lastFour} · `:''}Fecha dia {selected.closingDay} · vence dia {selected.dueDay}</p></div>{!selected.archivedAt && <div className="credit-card-actions"><Button variant="ghost" size="sm" onClick={()=>open('edit')}><Pencil size={15}/>Editar</Button><Button variant="ghost" size="sm" onClick={()=>setConfirm({path:`/credit-cards/${selected.id}`,message:'Arquivar este cartão? É necessário quitar todas as faturas. O histórico será preservado.'})}><Archive size={15}/>Arquivar</Button></div>}</div>
-          <div className="mini-stats"><div className="mini-stat"><span>Limite total</span><strong>{currency(selected.limitCents)}</strong></div><div className="mini-stat"><span>Comprometido, incluindo parcelas futuras</span><strong>{currency(outstanding)}</strong></div><div className="mini-stat"><span>Limite disponível</span><strong className="positive">{currency(Math.max(0,selected.limitCents-outstanding))}</strong></div></div>
+        <Card className="credit-card-overview"><div className="section-heading"><div><h2>{selected.name}</h2><p>{selected.lastFour ? `Final ${selected.lastFour} · `:''}fecha dia {selected.closingDay}, vence dia {selected.dueDay}</p></div>{!selected.archivedAt && <div className="credit-card-actions"><Button variant="ghost" size="sm" onClick={()=>open('edit')}><Pencil size={15}/>Editar</Button><Button variant="ghost" size="sm" onClick={()=>setConfirm({path:`/credit-cards/${selected.id}`,message:'Arquivar este cartão? É necessário quitar todas as faturas. O histórico será preservado.'})}><Archive size={15}/>Arquivar</Button></div>}</div>
+          <div className="limit-line"><div><span>Disponível</span><strong>{currency(Math.max(0,selected.limitCents-outstanding))}</strong></div><small>{currency(outstanding)} usados de {currency(selected.limitCents)}, contando as parcelas futuras</small></div>
           <ProgressBar value={percent(outstanding,selected.limitCents)} label="Limite comprometido" tone={outstanding>=selected.limitCents?'danger':''}/>
-          {!selected.archivedAt && <Button onClick={()=>open('purchase')} disabled={outstanding>=selected.limitCents}><ShoppingBag size={17}/>Registrar compra</Button>}
+          {!selected.archivedAt && <div className="button-row"><Button onClick={()=>open('purchase')} disabled={outstanding>=selected.limitCents}><ShoppingBag size={17}/>Registrar compra</Button><CsvImport state={state} initialCardId={selected.id} onUpdated={onUpdated}/></div>}
         </Card>
-        <div ref={invoice} className="credit-invoice-anchor"><Card className="credit-bill-focus"><div className="credit-bill-context"><span>{manualMonth ? 'FATURA SELECIONADA' : recommended?.remainingCents ? recommended.dueDate < today ? 'FATURA VENCIDA EM DESTAQUE' : 'PRÓXIMA FATURA EM ABERTO' : 'HISTÓRICO DE FATURAS'}</span>{manualMonth && recommended && <Button size="sm" variant="ghost" onClick={resetMonth}>Ver fatura recomendada</Button>}</div>
-          <CardHeader title="Fatura" description="Despesas organizadas pelo mês do vencimento." action={<MonthPicker label={monthName(month)} onPrevious={()=>setMonth(monthShift(month,-1))} onNext={()=>setMonth(monthShift(month,1))}/>}/>
-          {!manualMonth && recommended && <p className="card-description">{recommended.remainingCents ? 'Exibimos primeiro a fatura vencida mais antiga ou a próxima com saldo em aberto.' : 'Todas as faturas registradas estão pagas.'} Você pode consultar qualquer mês abaixo.</p>}
+        <div ref={invoice} className="credit-invoice-anchor"><Card className="credit-bill-focus"><div className="credit-bill-context"><span>{manualMonth ? 'Fatura escolhida' : recommended?.remainingCents ? recommended.dueDate < today ? 'Esta fatura está vencida' : 'Próxima fatura a pagar' : 'Tudo pago por aqui'}</span>{manualMonth && recommended && <Button size="sm" variant="ghost" onClick={resetMonth}>Voltar para a próxima</Button>}</div>
+          <CardHeader title="Fatura" action={<MonthPicker label={monthName(month)} onPrevious={()=>setMonth(monthShift(month,-1))} onNext={()=>setMonth(monthShift(month,1))}/>}/>
           {bills.length>0 && <label className="credit-bill-picker">Ir para uma fatura<select value={bill?month:''} onChange={e=>{if(e.target.value)setMonth(e.target.value)}}><option value="">Selecione o mês</option>{bills.map(b=><option key={b.month} value={b.month}>{monthName(b.month)} · {currency(b.remainingCents)} em aberto</option>)}</select></label>}
           {bill ? <>
             <div className="credit-bill-heading"><div><span>Vencimento em {displayDate(bill.dueDate)}</span><h3>{currency(bill.remainingCents)} em aberto</h3><small>Total {currency(bill.totalCents)} · pago {currency(bill.paidCents)}</small></div><Badge tone={!bill.remainingCents?'success':bill.dueDate<dateToday()?'danger':'warning'}>{!bill.remainingCents?'Paga':bill.dueDate<dateToday()?'Vencida':bill.paidCents?'Pagamento parcial':'Em aberto'}</Badge></div>
@@ -157,7 +154,7 @@ export function CreditCardsPage({ state, onUpdated, toast, month: fallbackMonth 
         <CardPurchaseHistory key={selected.id} data={data} cardId={selected.id} archived={!!selected.archivedAt} selectMonth={revealMonth} onArchive={purchase=>setConfirm({path:`/card-purchases/${purchase.id}`,message:`Arquivar “${purchase.title}” e retirar suas parcelas das faturas? O registro original será preservado. Depois você poderá cadastrar os dados corrigidos.`})}/>
       </>}
     </> : <EmptyState icon={<CreditCardIcon size={30}/>} title="Seu primeiro cartão" text="Cadastre limite, fechamento e vencimento para acompanhar suas compras." action={<Button onClick={()=>open('create')}>Cadastrar cartão</Button>}/>}
-    <div className="info-note"><CreditCardIcon size={20}/><p>Compras entram nas despesas do mês do vencimento de cada parcela. Pagamentos saem da conta de origem e reduzem a dívida, sem duplicar despesas. Parcelas futuras também comprometem o limite e o patrimônio. Evite registrar a mesma compra ou dívida novamente em Movimentações ou Bens e dívidas.</p></div>
+    <Help title="Como os cartões entram nas contas"><p>Cada parcela conta como gasto no mês em que vence. O pagamento da fatura sai da sua conta e reduz a dívida, sem duplicar despesas. Parcelas futuras também ocupam o limite. Não registre a mesma compra de novo em Movimentações.</p></Help>
     {(modal==='create'||modal==='edit') && <Modal title={modal==='create'?'Adicionar cartão':'Editar cartão'} onClose={()=>setModal(null)}><CreditCardForm initial={modal==='edit'?selected:null} error={error} onSubmit={save(modal==='edit'?`/credit-cards/${selected?.id}`:'/credit-cards',modal==='edit'?'PATCH':'POST')}/></Modal>}
     {modal==='purchase'&&selected && <Modal title="Compra no cartão" onClose={()=>setModal(null)}><CardPurchaseForm card={selected} availableCents={Math.max(0,selected.limitCents-outstanding)} categories={state.categories??[]} subcategories={state.subcategories??[]} error={error} onSubmit={save('/card-purchases','POST')}/></Modal>}
     {modal==='payment'&&bill && <Modal title="Registrar pagamento da fatura" onClose={()=>setModal(null)}><CardPaymentForm bill={bill} accounts={state.accounts} error={error} onSubmit={save('/card-payments','POST')}/></Modal>}

@@ -3,7 +3,7 @@ import { BarChart3 } from 'lucide-react'
 import { compact, currency, displayDate, monthName } from '../data'
 import type { Entry } from '../data'
 import { monthlyReport } from '../reports'
-import { Card, CardHeader, EmptyState } from '../ui'
+import { Card, CardHeader, EmptyState, Help } from '../ui'
 
 export function ReportDetails({ entries, title }: { entries: Entry[]; title: string }) {
   return <details className="report-details" open>
@@ -29,8 +29,8 @@ export function FinancialReports({ entries, month }: { entries: Entry[]; month: 
   const current = points.find(point => point.month === selected)
   const hasRecords = points.some(point => point.records.length > 0)
 
-  return <Card className="span-8 financial-report">
-    <CardHeader title="Receitas e despesas" description={`${monthName(points[0].month)} a ${monthName(month)}`} icon={BarChart3}
+  return <Card className="financial-report">
+    <CardHeader title="Receitas e despesas" description={`${monthName(points[0].month)} a ${monthName(month)}`}
       action={<label className="report-period">Período<select value={period} onChange={event => { setPeriod(Number(event.target.value)); setSelected(null) }}>
         <option value={3}>3 meses</option><option value={6}>6 meses</option><option value={12}>12 meses</option>
       </select></label>} />
@@ -56,7 +56,7 @@ export function FinancialReports({ entries, month }: { entries: Entry[]; month: 
         <thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Resultado</th></tr></thead>
         <tbody>{points.map(point => <tr key={point.month}><td>{monthName(point.month)}</td><td>{currency(point.income)}</td><td>{currency(point.expenses)}</td><td>{currency(point.result)}</td></tr>)}</tbody>
       </table></div></details>
-    </> : <EmptyState icon={<BarChart3 size={26} />} title="Seu relatório começa aqui" text="Registre receitas e despesas para comparar os meses. Meses sem lançamentos não representam uma confirmação de saldo zero." />}
-    <details className="identity-help"><summary>Entenda os valores do gráfico</summary><p className="report-note">Valores registrados por mês, incluindo lançamentos futuros e parcelas no vencimento. Ajustes e pagamentos de fatura não entram neste relatório. Resultado não é saldo disponível.</p></details>
+    </> : <EmptyState icon={<BarChart3 size={26} />} title="Seu relatório começa aqui" text="Registre receitas e despesas para comparar os meses. " />}
+    <Help title="O que entra no gráfico"><p>Receitas e despesas de cada mês, com as parcelas de cartão no vencimento. Ajustes e pagamentos de fatura ficam de fora.</p></Help>
   </Card>
 }

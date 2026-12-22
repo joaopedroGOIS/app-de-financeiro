@@ -1,98 +1,45 @@
-import { Award, CheckCircle2, Coins, Flame, Gem, LockKeyhole, Medal, ShieldCheck, Sparkles, Target, Zap } from 'lucide-react'
-import { Badge, Card, CardHeader, EmptyState, ProgressRing } from '../ui'
-import type { PageProps } from './shared'
-import { levelProgress, RewardHistory } from '../gamification'
+import { CheckCircle2, Flame, Gem, Medal } from 'lucide-react'
+import { displayDate } from '../data'
+import { HeroHud } from '../components/RpgHud'
 import { FinancialRoutines } from '../FinancialRoutines'
+import { behaviorName, RewardHistory } from '../gamification'
 import { MissionsSection } from '../Missions'
+import { Card, CardHeader } from '../ui'
+import type { PageProps } from './shared'
 
 /* ==========================================================================
-   Jornada — camada de jogo. Só exibe o que o servidor realmente registra:
-   XP, nível, Graninha, sequência e marcos de objetivos.
+   Jornada — toda a camada de jogo num lugar só. Exibe apenas o que o servidor
+   registrou: XP, nível, Graninhas, sequência, missões e marcos.
    ========================================================================== */
 
-export function JourneyPage({ state, go, onUpdated }: PageProps & { onUpdated?:()=>Promise<void> }) {
-  const milestones = state.gamification?.milestones.map(m=>({goal:{id:m.goal_id,title:m.title},milestone:m.milestone})) ?? state.goals.flatMap(goal => goal.milestones.map(milestone => ({ goal, milestone })))
-  const xpBar = levelProgress(state.progress), xpProgress = xpBar.percent
+export function JourneyPage({ state, go, onUpdated }: PageProps & { onUpdated?: () => Promise<void> }) {
+  const game = state.gamification
+  const milestones = game?.milestones.map(item => ({ id: item.goal_id, title: item.title, milestone: item.milestone })) ?? state.goals.flatMap(goal => goal.milestones.map(milestone => ({ id: goal.id, title: goal.title, milestone })))
+  const history = [
+    { title: 'Hábitos e missões concluídos', icon: CheckCircle2, rows: (game?.behaviors ?? []).map(item => ({ key: `${item.code}:${item.period_start}`, name: behaviorName(item.code, item.kind), detail: displayDate(item.period_start) })) },
+    { title: 'Marcos da sua sequência', icon: Flame, rows: (game?.streakMilestones ?? []).map(item => ({ key: `${item.cycle_start}:${item.milestone}`, name: `${item.milestone} dias de constância`, detail: `Começou em ${displayDate(item.cycle_start)}` })) },
+    { title: 'Classes que você alcançou', icon: Gem, rows: (state.financialClass?.history ?? []).map(item => ({ key: item.id, name: item.class_code, detail: new Date(item.created_at).toLocaleDateString('pt-BR') })) },
+  ].filter(section => section.rows.length)
 
   return (
-    <>
-      <div className="journey-hero">
-        <div>
-          <span className="hero-kicker"><Sparkles size={15} /> SEU PROGRESSO</span>
-          <h2>Nível {state.progress.level}</h2>
-          <p>Cada cuidado conta.</p>
-        </div>
-        <span className="journey-hero-orb"><Gem size={34} /></span>
-      </div>
-
-      <div className="journey-grid">
-        <div className="journey-stat journey-stat-xp">
-          <div className="journey-xp-overview">
-            <div className="journey-xp-value">
-              <span className="stat-icon"><Zap size={20} /></span>
-              <strong>{state.progress.xp_total} <span>XP</span></strong>
-            </div>
-            {state.progress.nextLevelXp && (
-              <ProgressRing value={xpProgress} label={`Progresso de XP para o nível ${state.progress.level + 1}`} size={64} strokeWidth={6}>
-                <span aria-hidden="true">{Math.round(xpProgress)}%</span>
-              </ProgressRing>
-            )}
-          </div>
-          <small>Experiência acumulada</small>
-          <small>{xpBar.label}</small>
-        </div>
-        <div className="journey-stat">
-          <span className="stat-icon info"><Coins size={20} /></span>
-          <strong>{state.progress.graninha_balance} <span>Graninha</span></strong>
-          <small>Moeda virtual, sem valor em reais</small>
-        </div>
-        <div className="journey-stat">
-          <span className="stat-icon warning"><Flame size={20} /></span>
-          <strong>{state.stats.streak} <span>{state.stats.streak === 1 ? 'dia' : 'dias'}</span></strong>
-          <small>Sequência de dias com ações financeiras</small>
-        </div>
-      </div>
-
-      <MissionsSection missions={state.missions} onRegister={()=>go('entries')}/>
-      <div className="journey-details">
-        {onUpdated && <section id="financial-routines" tabIndex={-1}><FinancialRoutines state={state} onUpdated={onUpdated}/></section>}
-        <RewardHistory game={state.gamification} limit={50}/>
+    <div className="stack">
+      <HeroHud state={state} onProfile={() => go('perfil')} />
+      <MissionsSection missions={state.missions} onRegister={() => go('entries')} />
+      <div className="two-columns">
+        {onUpdated && <section id="financial-routines" tabIndex={-1}><FinancialRoutines state={state} onUpdated={onUpdated} /></section>}
         <Card>
-          <CardHeader title="Conquistas reais" description="Marcos de progresso dos seus objetivos" icon={Medal} />
-          {milestones.length ? (
-            <div className="badge-grid">
-              {milestones.map(item => (
-                <div className="badge-item" key={`${item.goal.id}-${item.milestone}`}>
-                  <span className="badge-item-icon"><Medal size={19} /></span>
-                  <div className="badge-item-body">
-                    <strong>{item.milestone}% de {item.goal.title}</strong>
-                    <small>Marco registrado uma única vez</small>
-                  </div>
-                  <Badge tone="success" icon={CheckCircle2}>Alcançado</Badge>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <EmptyState icon={<Award size={27} />} title="O melhor ainda está por vir" text="Quando seus objetivos avançarem, suas conquistas aparecem aqui." action={<button type="button" className="text-action" onClick={() => go('goals')}>Ver metas & sonhos</button>} />
-          )}
+          <CardHeader title="Conquistas das metas" />
+          {milestones.length ? <ul className="reward-history">{milestones.map(item => <li key={`${item.id}-${item.milestone}`}><Medal size={18} /><div><strong>{item.milestone}% de {item.title}</strong></div></li>)}</ul>
+            : <p className="muted">Quando uma meta passar de 10%, a conquista aparece aqui. <button type="button" className="text-action" onClick={() => go('goals')}>Ver metas</button></p>}
         </Card>
-
-        <Card>
-          <CardHeader title="Uma evolução de verdade." description="Seus hábitos se transformam em experiência e conquistas." icon={Gem} />
-          <p className="card-description">
-            {state.gamification?.configVersion ? 'Suas recompensas seguem as regras ativas. Cada conquista fica registrada no seu histórico.' : 'As regras de recompensas estão em preparação. Você já pode organizar suas finanças e acompanhar seus objetivos.'}
-          </p>
-          <div className="economy-list">
-            <div><LockKeyhole size={16} />Sem comprar XP ou Graninha</div>
-            <div><ShieldCheck size={16} />Sem recompensar gastos artificiais</div>
-            <div><CheckCircle2 size={16} />Marcos históricos preservados</div>
-            <div><Target size={16} />Dificuldade dos Sonhos calculada no servidor</div>
-          </div>
-        </Card>
-        {!!state.gamification?.behaviors.length && <Card><CardHeader title="Hábitos e missões concluídos" icon={CheckCircle2}/><ul className="reward-history">{state.gamification.behaviors.map(item=><li key={`${item.code}:${item.period_start}`}><CheckCircle2 size={18}/><div><strong>{item.kind==='habit'?'Hábito':'Missão'} concluído</strong><small>{item.period_start} · {item.code}</small></div></li>)}</ul></Card>}
-        {!!state.gamification?.streakMilestones.length && <Card><CardHeader title="Marcos da sua sequência" icon={Flame}/><ul className="reward-history">{state.gamification.streakMilestones.map(item=><li key={`${item.cycle_start}:${item.milestone}`}><Flame size={18}/><div><strong>{item.milestone} dias de constância</strong><small>Ciclo iniciado em {item.cycle_start}</small></div></li>)}</ul></Card>}
-        {!!state.financialClass?.history.length && <Card><CardHeader title="Sua trajetória financeira" description="As classes acompanham a reserva de cada momento" icon={Gem}/><ul className="reward-history">{state.financialClass.history.map(item=><li key={item.id}><Gem size={18}/><div><strong>{item.class_code}</strong><small>{new Date(item.created_at).toLocaleDateString('pt-BR')}</small></div></li>)}</ul></Card>}
       </div>
-    </>
+      <RewardHistory game={game} limit={8} />
+      {history.map(section => (
+        <details className="card more-details" key={section.title}>
+          <summary>{section.title}<small>{section.rows.length}</small></summary>
+          <ul className="reward-history">{section.rows.map(row => <li key={row.key}><section.icon size={18} /><div><strong>{row.name}</strong><small>{row.detail}</small></div></li>)}</ul>
+        </details>
+      ))}
+    </div>
   )
 }

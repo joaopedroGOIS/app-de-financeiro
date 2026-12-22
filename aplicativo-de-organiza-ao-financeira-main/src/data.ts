@@ -39,7 +39,8 @@ export const currency = (cents: number) => new Intl.NumberFormat('pt-BR', { styl
 export const compact = (cents: number) => new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(cents / 100)
 export const dateToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
 export const monthName = (month: string) => new Date(`${month}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
-export const displayDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '')
+/** Dia curto; o ano só aparece quando não é o atual. */
+export const displayDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', ...(date.slice(0, 4) === dateToday().slice(0, 4) ? {} : { year: 'numeric' }) }).replace('.', '')
 export const percent = (saved: number, target: number) => target ? Math.max(0, Math.min(100, Math.round(saved / target * 100))) : 0
 export const toCents = (value: string) => Math.round(Number(value) * 100)
 export const inputMoney = (cents: number) => (cents / 100).toFixed(2)
@@ -48,6 +49,12 @@ export function monthShift(month: string, offset: number) { const [year, m] = mo
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) { super(message); this.name = 'ApiError' }
+}
+
+/** Falha de rede (sem resposta do servidor). Não é uma recusa: a sessão continua válida. */
+export const OFFLINE_MESSAGE = 'Não foi possível falar com o servidor. Confira sua internet e tente de novo em instantes.'
+async function request(url: string, init?: RequestInit): Promise<Response> {
+  try { return await fetch(url, init) } catch { throw new ApiError(OFFLINE_MESSAGE, 0, 'OFFLINE') }
 }
 
 const SESSION_KEY = 'granae:supabase-session'
@@ -75,12 +82,12 @@ export function initializeRecovery(force=false) {
 }
 export async function requestPasswordRecovery(email:string) {
   ensureConfig()
-  await recoveryRequest({url:projectUrl!,key:publishableKey!},email)
+  await recoveryRequest({url:projectUrl!,key:publishableKey!},email,request as typeof fetch)
 }
 export async function updateRecoveredPassword(password:string) {
   ensureConfig()
   if(!recoveryToken)throw Object.assign(new Error('Solicite um novo link de recuperação.'),{expired:true})
-  await recoveryUpdate({url:projectUrl!,key:publishableKey!},recoveryToken,password)
+  await recoveryUpdate({url:projectUrl!,key:publishableKey!},recoveryToken,password,request as typeof fetch)
   recoveryToken=null;initialRecovery=null;setSessionToken(null)
 }
 export function leaveRecovery() {
@@ -91,6 +98,7 @@ export function leaveRecovery() {
 function ensureConfig() {
   if (!projectUrl || !publishableKey) throw new ApiError('Configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY antes de iniciar o app.', 500)
 }
+export const hasSession = () => !!sessionToken
 export function setSessionToken(token: string | null) {
   sessionToken = token
   if (!token) refreshToken = null
@@ -104,6 +112,7 @@ function saveAuthSession(session: any) {
   refreshToken = session.refresh_token ?? refreshToken
   try { if (refreshToken) sessionStorage.setItem('granae:supabase-refresh', refreshToken) } catch { /* Keep the current in-memory session. */ }
 }
+export const isRejectedSession = (status: number) => status === 400 || status === 401 || status === 403
 let refreshInFlight: Promise<boolean> | null = null
 async function renewSession() {
   if (!refreshToken) return false
@@ -113,7 +122,12 @@ async function renewSession() {
         const session = await authRequest('token?grant_type=refresh_token', { refresh_token: refreshToken })
         saveAuthSession(session)
         return true
-      } catch { setSessionToken(null); return false }
+      } catch (err) {
+        // Só encerra a sessão quando o servidor recusa o token; queda de rede ou instabilidade não desconecta ninguém.
+        if (!(err instanceof ApiError) || !isRejectedSession(err.status)) throw err
+        setSessionToken(null)
+        return false
+      }
       finally { refreshInFlight = null }
     })()
   }
@@ -138,7 +152,7 @@ async function readResponse(response: Response) {
   return payload
 }
 async function authRequest(path: string, body?: unknown, authenticated = false) {
-  const makeRequest = () => fetch(`${projectUrl}/auth/v1/${path}`, {
+  const makeRequest = () => request(`${projectUrl}/auth/v1/${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: headers(authenticated, body === undefined ? {} : { 'Content-Type': 'application/json' }),
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -151,7 +165,7 @@ async function rest<T = any>(table: string, method = 'GET', query = '', body?: u
   ensureConfig()
   const token = opts.token ?? sessionToken
   if (!token) throw new ApiError('Sessão encerrada. Entre novamente.', 401, 'SESSION_MISSING')
-  const makeRequest = () => fetch(`${projectUrl}/rest/v1/${table}${query ? `?${query}` : ''}`, {
+  const makeRequest = () => request(`${projectUrl}/rest/v1/${table}${query ? `?${query}` : ''}`, {
     method,
     headers: headers(true, {
       Authorization: `Bearer ${sessionToken ?? token}`,
